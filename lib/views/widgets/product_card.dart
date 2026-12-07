@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../models/product.dart';
 import '../../theme/fratheli_colors.dart';
 import '../../utils/formatters.dart';
+import 'catalog_product_image.dart';
 
 class ProductCard extends StatefulWidget {
   final Product product;
@@ -62,174 +63,203 @@ class _ProductCardState extends State<ProductCard> {
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
+    final phone = MediaQuery.sizeOf(context).width < 600;
     final hasDiscount = product.originalPrice != null &&
         product.originalPrice! > product.price;
 
-    return DecoratedBox(
+    return Container(
       decoration: BoxDecoration(
         color: FratheliColors.paper,
         border: Border.all(color: FratheliColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _LotArtwork(product: product, title: _name),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 22, 22, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _kicker(product),
-                  style: GoogleFonts.dmSans(
-                    color: FratheliColors.cherry,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  _name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.libreCaslonDisplay(
-                    color: FratheliColors.ink,
-                    fontSize: 35,
-                    height: 1,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  product.meta.isNotEmpty ? product.meta : product.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.dmSans(
-                    color: FratheliColors.text2,
-                    fontSize: 14,
-                    height: 1.45,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 9),
-                Text(
-                  _process(product),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.dmSans(
-                    color: FratheliColors.muted,
-                    fontSize: 12,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'COMO PREFERE?',
-                  style: GoogleFonts.dmSans(
-                    color: FratheliColors.ink,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                DropdownButtonFormField<String>(
-                  value: _selectedGrind,
-                  isExpanded: true,
-                  icon: const Icon(Icons.keyboard_arrow_down, size: 18),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                    fillColor: Colors.white,
-                  ),
-                  items: _options
-                      .map((option) => DropdownMenuItem(
-                            value: option,
-                            child: Text(
-                              option.toLowerCase().contains('grão')
-                                  ? 'Em grãos'
-                                  : option,
-                            ),
-                          ))
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) setState(() => _selectedGrind = value);
-                  },
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (hasDiscount)
-                            Text(
-                              brl(product.originalPrice!),
-                              style: const TextStyle(
-                                color: FratheliColors.muted,
-                                fontSize: 11,
-                                decoration: TextDecoration.lineThrough,
-                              ),
-                            )
-                          else
-                            Text(
-                              'a partir de',
-                              style: GoogleFonts.dmSans(
-                                color: FratheliColors.muted,
-                                fontSize: 10,
-                              ),
-                            ),
-                          Text(
-                            brl(product.price),
-                            style: GoogleFonts.libreCaslonDisplay(
-                              color: FratheliColors.ink,
-                              fontSize: 25,
-                              height: 1.05,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(
-                      height: 46,
-                      child: ElevatedButton(
-                        onPressed: product.inStock
-                            ? () => widget.onAdd(_selectedGrind)
-                            : null,
-                        child: Text(product.inStock ? 'Adicionar' : 'Esgotado'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TextButton(
-                  onPressed: () => _showDetails(context),
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 34),
-                  ),
-                  child: const Text('Ver detalhes do lote  ↗'),
-                ),
-              ],
-            ),
+        borderRadius: BorderRadius.circular(phone ? 16 : 20),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x141D1713),
+            blurRadius: 26,
+            offset: Offset(0, 10),
           ),
         ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(phone ? 15 : 19),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _LotArtwork(
+              product: product,
+              title: _name,
+              height: phone ? 220 : 285,
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                phone ? 16 : 22,
+                phone ? 17 : 22,
+                phone ? 16 : 22,
+                phone ? 18 : 24,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _kicker(product),
+                    style: GoogleFonts.dmSans(
+                      color: FratheliColors.cherry,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    _name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.libreCaslonDisplay(
+                      color: FratheliColors.ink,
+                      fontSize: phone ? 29 : 35,
+                      height: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    product.meta.isNotEmpty
+                        ? product.meta
+                        : product.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.dmSans(
+                      color: FratheliColors.text2,
+                      fontSize: phone ? 13 : 14,
+                      height: 1.45,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  Text(
+                    _process(product),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.dmSans(
+                      color: FratheliColors.muted,
+                      fontSize: 12,
+                      height: 1.4,
+                    ),
+                  ),
+                  SizedBox(height: phone ? 15 : 18),
+                  Text(
+                    'COMO PREFERE?',
+                    style: GoogleFonts.dmSans(
+                      color: FratheliColors.ink,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  DropdownButtonFormField<String>(
+                    value: _selectedGrind,
+                    isExpanded: true,
+                    icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                      fillColor: Colors.white,
+                    ),
+                    items: _options
+                        .map((option) => DropdownMenuItem(
+                              value: option,
+                              child: Text(
+                                option.toLowerCase().contains('grão')
+                                    ? 'Em grãos'
+                                    : option,
+                              ),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() => _selectedGrind = value);
+                      }
+                    },
+                  ),
+                  SizedBox(height: phone ? 15 : 18),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (hasDiscount)
+                              Text(
+                                brl(product.originalPrice!),
+                                style: const TextStyle(
+                                  color: FratheliColors.muted,
+                                  fontSize: 11,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                              )
+                            else
+                              Text(
+                                'a partir de',
+                                style: GoogleFonts.dmSans(
+                                  color: FratheliColors.muted,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            Text(
+                              brl(product.price),
+                              style: GoogleFonts.libreCaslonDisplay(
+                                color: FratheliColors.ink,
+                                fontSize: 25,
+                                height: 1.05,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(
+                        height: 46,
+                        child: ElevatedButton(
+                          onPressed: product.inStock
+                              ? () => widget.onAdd(_selectedGrind)
+                              : null,
+                          child:
+                              Text(product.inStock ? 'Adicionar' : 'Esgotado'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextButton(
+                    onPressed: () => _showDetails(context),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 34),
+                    ),
+                    child: const Text('Ver detalhes do lote  ↗'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Future<void> _showDetails(BuildContext context) async {
+    final phone = MediaQuery.sizeOf(context).width < 600;
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         insetPadding: const EdgeInsets.all(20),
-        contentPadding: const EdgeInsets.fromLTRB(28, 8, 28, 20),
-        titlePadding: const EdgeInsets.fromLTRB(28, 26, 28, 0),
+        contentPadding: EdgeInsets.fromLTRB(phone ? 20 : 28, 8, phone ? 20 : 28, 20),
+        titlePadding: EdgeInsets.fromLTRB(phone ? 20 : 28, 24, phone ? 20 : 28, 0),
         title: Text(
           _name,
-          style: GoogleFonts.libreCaslonDisplay(fontSize: 40),
+          style: GoogleFonts.libreCaslonDisplay(fontSize: phone ? 34 : 40),
         ),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
@@ -308,8 +338,13 @@ class _ProductCardState extends State<ProductCard> {
 class _LotArtwork extends StatelessWidget {
   final Product product;
   final String title;
+  final double height;
 
-  const _LotArtwork({required this.product, required this.title});
+  const _LotArtwork({
+    required this.product,
+    required this.title,
+    this.height = 270,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -329,7 +364,7 @@ class _LotArtwork extends StatelessWidget {
             : product.tag.trim().toUpperCase();
 
     return SizedBox(
-      height: 270,
+      height: height,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -337,30 +372,42 @@ class _LotArtwork extends StatelessWidget {
               ? _productImage(background)
               : _fallbackArtwork(background),
           if (hasImage)
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x55000000),
-                    Colors.transparent,
-                    Color(0x44000000),
-                  ],
-                  stops: [0, .42, 1],
+            const IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x18000000),
+                      Colors.transparent,
+                      Color(0x26000000),
+                    ],
+                    stops: [0, .55, 1],
+                  ),
                 ),
               ),
             ),
           Positioned(
-            top: 20,
-            left: 20,
+            top: 16,
+            left: 16,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: hasImage
-                    ? const Color(0xB31D130D)
+                    ? const Color(0xD91D1713)
                     : Colors.transparent,
                 border: Border.all(color: const Color(0x66F7EAD1)),
+                borderRadius: BorderRadius.circular(2),
+                boxShadow: hasImage
+                    ? const [
+                        BoxShadow(
+                          color: Color(0x26000000),
+                          blurRadius: 12,
+                          offset: Offset(0, 4),
+                        ),
+                      ]
+                    : null,
               ),
               child: Text(
                 label,
@@ -375,31 +422,48 @@ class _LotArtwork extends StatelessWidget {
           ),
           if (score != null)
             Positioned(
-              right: 18,
-              bottom: 16,
+              right: 16,
+              top: 16,
               child: Container(
-                width: 62,
-                height: 62,
+                width: 68,
+                height: 68,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: hasImage
-                      ? const Color(0xB31D130D)
+                      ? const Color(0xE61D1713)
                       : Colors.transparent,
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0x99F7EAD1)),
+                  border: Border.all(
+                    color: const Color(0xFFC89A45),
+                    width: 1.25,
+                  ),
+                  boxShadow: hasImage
+                      ? const [
+                          BoxShadow(
+                            color: Color(0x33000000),
+                            blurRadius: 16,
+                            offset: Offset(0, 5),
+                          ),
+                        ]
+                      : null,
                 ),
                 child: Text.rich(
                   TextSpan(
                     text: '$score\n',
                     style: GoogleFonts.libreCaslonDisplay(
                       color: const Color(0xFFF7EAD1),
-                      fontSize: 24,
+                      fontSize: 26,
                       height: .8,
                     ),
                     children: [
                       TextSpan(
                         text: 'pontos',
-                        style: GoogleFonts.dmSans(fontSize: 8, letterSpacing: 1),
+                        style: GoogleFonts.dmSans(
+                          color: const Color(0xFFE2B85C),
+                          fontSize: 8,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1,
+                        ),
                       ),
                     ],
                   ),
@@ -413,53 +477,73 @@ class _LotArtwork extends StatelessWidget {
   }
 
   Widget _productImage(Color background) {
-    final path = product.imagePath.trim();
     final fallback = _fallbackArtwork(background);
 
-    if (path.startsWith('assets/')) {
-      return ColoredBox(
-        color: FratheliColors.surfaceAlt,
-        child: Image.asset(
-          path,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.high,
-          errorBuilder: (_, __, ___) => fallback,
-        ),
-      );
-    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 600;
+        final frameHeight = constraints.maxHeight * .90;
+        final frameWidth = math.min(
+          constraints.maxWidth * (compact ? .58 : .43),
+          frameHeight * .78,
+        );
 
-    const base = 'https://smapps.16mb.com/fratheli/app/products/';
-    final rawUrl = path.startsWith('http')
-        ? path
-        : Uri.parse(base)
-            .resolve(path.startsWith('/') ? path.substring(1) : path)
-            .toString();
-    final uri = Uri.parse(rawUrl);
-    final version = product.imageVersion.trim();
-    final url = version.isEmpty
-        ? rawUrl
-        : uri
-            .replace(queryParameters: {...uri.queryParameters, 'v': version})
-            .toString();
-
-    return ColoredBox(
-      color: FratheliColors.surfaceAlt,
-      child: Image.network(
-        url,
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.high,
-        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-        loadingBuilder: (context, child, progress) {
-          if (progress == null) return child;
-          return const Center(
-            child: CircularProgressIndicator(
-              color: FratheliColors.cherry,
-              strokeWidth: 2,
+        return DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFFE3DED6),
+                Color(0xFFF3EEE6),
+                Color(0xFFD8D2C9),
+              ],
+              stops: [0, .52, 1],
             ),
-          );
-        },
-        errorBuilder: (_, __, ___) => fallback,
-      ),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const Positioned(
+                left: -70,
+                bottom: -100,
+                child: _StudioGlow(size: 250),
+              ),
+              const Positioned(
+                right: -45,
+                top: -80,
+                child: _StudioGlow(size: 190),
+              ),
+              Center(
+                child: Container(
+                  width: frameWidth,
+                  height: frameHeight,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD0CFCC),
+                    border: Border.all(color: const Color(0x4DFFFFFF)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x301D1713),
+                        blurRadius: 22,
+                        offset: Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: ClipRect(
+                    child: Transform.scale(
+                      scale: 1.06,
+                      child: CatalogProductImage(
+                        product: product,
+                        fallback: fallback,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -494,6 +578,24 @@ class _LotArtwork extends StatelessWidget {
     ).firstMatch('${product.tag} ${product.meta}');
     return match?.group(1)?.replaceAll(',', '.');
   }
+}
+
+class _StudioGlow extends StatelessWidget {
+  final double size;
+
+  const _StudioGlow({required this.size});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [Color(0x40FFFFFF), Color(0x00FFFFFF)],
+          ),
+        ),
+      );
 }
 
 class _LotLinesPainter extends CustomPainter {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -14,7 +15,9 @@ import '../services/auth_service.dart';
 import '../theme/fratheli_colors.dart';
 import '../utils/formatters.dart';
 import 'widgets/cart_drawer.dart';
+import 'widgets/catalog_product_image.dart';
 import 'widgets/product_card.dart';
+import 'widgets/promotion_carousel.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -33,8 +36,13 @@ class _HomePageState extends State<HomePage> {
   static const _freightUrl = 'https://frathelicafe.com.br/cotacao_frete.php';
 
   final _scrollController = ScrollController();
+  final _mobileShelfController = ScrollController();
+  final _mobileProcess = ExpansionTileController();
+  final _mobileOrigin = ExpansionTileController();
+  final _mobileContact = ExpansionTileController();
   final _cepController = TextEditingController();
   final _cafesKey = GlobalKey();
+  final _promotionProductKeys = <String, GlobalKey>{};
   final _processKey = GlobalKey();
   final _originKey = GlobalKey();
   final _contactKey = GlobalKey();
@@ -45,7 +53,10 @@ class _HomePageState extends State<HomePage> {
   bool _isCheckingOut = false;
   int? _visits;
   Map<String, dynamic>? _user;
+  String _searchQuery = '';
   String _filter = 'all';
+
+  bool get _phone => MediaQuery.sizeOf(context).width < 600;
 
   @override
   void initState() {
@@ -59,6 +70,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _scrollController.dispose();
     _cepController.dispose();
+    _mobileShelfController.dispose();
     super.dispose();
   }
 
@@ -127,10 +139,113 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  void _openPromotion(Product? product) {
+    if (_phone && product != null) {
+      _openProduct(product);
+      return;
+    }
+    if (_phone) {
+      _updateMobileSearch('');
+      return;
+    }
+    if (_filter != 'all') setState(() => _filter = 'all');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final key = _promotionProductKeys[product?.sku];
+      if (key != null && key.currentContext != null) {
+        _scrollTo(key);
+      } else {
+        _scrollTo(_cafesKey);
+      }
+    });
+  }
+
   Future<void> _openAccount() async {
     final route = _user == null ? '/login' : '/minha_conta';
     await Navigator.pushNamed(context, route);
     await _loadUser();
+  }
+
+  Future<void> _openMobileMenu() async {
+    void closeAnd(VoidCallback action, BuildContext sheetContext) {
+      Navigator.pop(sheetContext);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) action();
+      });
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _MobileMenuSheet(
+        user: _user,
+        onClose: () => Navigator.pop(sheetContext),
+        onCafes: () => closeAnd(() => _scrollTo(_cafesKey), sheetContext),
+        onProcess: () => closeAnd(() => _openInfo(_processKey, _mobileProcess), sheetContext),
+        onOrigin: () => closeAnd(() => _openInfo(_originKey, _mobileOrigin), sheetContext),
+        onContact: () => closeAnd(() => _openInfo(_contactKey, _mobileContact), sheetContext),
+        onAccount: () => closeAnd(_openAccount, sheetContext),
+        onOrders: () => closeAnd(
+          () => Navigator.pushNamed(context, '/meus_pedidos'),
+          sheetContext,
+        ),
+      ),
+    );
+    await _loadUser();
+  }
+
+  void _openInfo(GlobalKey key, ExpansionTileController tile) {
+    if (_phone && key.currentContext != null) tile.expand();
+    _scrollTo(key);
+  }
+
+  Future<void> _openSearch() async {
+    var query = _searchQuery;
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: FratheliColors.paper,
+      builder: (sheetContext) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20, 24, 20, MediaQuery.viewInsetsOf(sheetContext).bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              initialValue: query,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Buscar cafés',
+                prefixIcon: Icon(Icons.search),
+              ),
+              textInputAction: TextInputAction.search,
+              onChanged: (value) => query = value,
+              onFieldSubmitted: (value) => Navigator.pop(sheetContext, value),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => Navigator.pop(sheetContext, query),
+              child: const Text('Buscar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    _updateMobileSearch(result.trim());
+  }
+
+  void _updateMobileSearch(String value) {
+    setState(() {
+      _searchQuery = value;
+      _filter = 'all';
+    });
+    if (_mobileShelfController.hasClients) _mobileShelfController.jumpTo(0);
+    _scrollTo(_cafesKey);
   }
 
   Future<void> _openUrl(String value) async {
@@ -341,85 +456,142 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
+    final phone = _phone;
     final drawerWidth = math.min(width, 430.0);
 
     return Scaffold(
-      backgroundColor: FratheliColors.paper,
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              const _AnnouncementBar(),
-              _PremiumHeader(
-                user: _user,
-                onAccount: _openAccount,
-                onCart: () => setState(() => _cartOpen = true),
-                onCafes: () => _scrollTo(_cafesKey),
-                onProcess: () => _scrollTo(_processKey),
-                onOrigin: () => _scrollTo(_originKey),
-                onContact: () => _scrollTo(_contactKey),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  controller: _scrollController,
-                  child: Column(
-                    children: [
-                      _HeroSection(
-                        onProducts: () => _scrollTo(_cafesKey),
-                        onProcess: () => _scrollTo(_processKey),
+      backgroundColor: phone ? FratheliColors.paper : FratheliColors.espresso,
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            Column(
+              children: [
+                if (phone)
+                  Container(
+                    width: double.infinity,
+                    height: 62,
+                    color: FratheliColors.espresso,
+                    child: Center(
+                      child: Image.asset(
+                        'assets/premium/logo-fratheli.png',
+                        width: 98,
+                        height: 58,
+                        fit: BoxFit.contain,
+                        semanticLabel: 'Frathéli Café',
                       ),
-                      KeyedSubtree(key: _cafesKey, child: _buildProducts()),
-                      KeyedSubtree(key: _processKey, child: const _ProcessSection()),
-                      KeyedSubtree(key: _originKey, child: const _OriginSection()),
-                      const _ManifestSection(),
-                      KeyedSubtree(
-                        key: _contactKey,
-                        child: _ContactSection(onWhatsApp: () => _openUrl(_whatsappUrl)),
-                      ),
-                      _Footer(
-                        visits: _visits,
-                        onProducts: () => _scrollTo(_cafesKey),
-                        onProcess: () => _scrollTo(_processKey),
-                        onOrigin: () => _scrollTo(_originKey),
-                        onInstagram: () => _openUrl(_instagramUrl),
-                        onWhatsApp: () => _openUrl(_whatsappUrl),
-                      ),
-                    ],
+                    ),
+                  )
+                else ...[
+                  const _AnnouncementBar(),
+                  _PremiumHeader(
+                    user: _user,
+                    onMenu: _openMobileMenu,
+                    onAccount: _openAccount,
+                    onCart: () => setState(() => _cartOpen = true),
+                    onCafes: () => _scrollTo(_cafesKey),
+                    onProcess: () => _scrollTo(_processKey),
+                    onOrigin: () => _scrollTo(_originKey),
+                    onContact: () => _scrollTo(_contactKey),
+                  ),
+                ],
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    padding: phone
+                        ? EdgeInsets.only(bottom: 90 + MediaQuery.paddingOf(context).bottom)
+                        : EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        _PageWidth(
+                          horizontalPadding: width < 600 ? 16 : 24,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            child: _buildCampaignBanner(phone),
+                          ),
+                        ),
+                        if (phone) ...[
+                          KeyedSubtree(key: _cafesKey, child: _buildMobileProducts()),
+                          _buildMobileFooter(),
+                        ] else ...[
+                          _HeroSection(
+                            onProducts: () => _scrollTo(_cafesKey),
+                            onProcess: () => _scrollTo(_processKey),
+                          ),
+                          KeyedSubtree(key: _cafesKey, child: _buildProducts()),
+                          KeyedSubtree(key: _processKey, child: const _ProcessSection()),
+                          KeyedSubtree(key: _originKey, child: const _OriginSection()),
+                          const _ManifestSection(),
+                          KeyedSubtree(
+                            key: _contactKey,
+                            child: _ContactSection(onWhatsApp: () => _openUrl(_whatsappUrl)),
+                          ),
+                          _Footer(
+                            visits: _visits,
+                            onProducts: () => _scrollTo(_cafesKey),
+                            onProcess: () => _scrollTo(_processKey),
+                            onOrigin: () => _scrollTo(_originKey),
+                            onInstagram: () => _openUrl(_instagramUrl),
+                            onWhatsApp: () => _openUrl(_whatsappUrl),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
+              ],
+            ),
+            if (phone && !_cartOpen)
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 10 + MediaQuery.paddingOf(context).bottom,
+                child: _MobileShopBar(
+                  count: context.watch<CartController>().totalItems,
+                  onHome: () => _scrollController.animateTo(
+                    0, duration: const Duration(milliseconds: 350), curve: Curves.easeOut,
+                  ),
+                  onSearch: _openSearch,
+                  onCart: () => setState(() => _cartOpen = true),
+                  onMenu: _openMobileMenu,
+                ),
               ),
-            ],
-          ),
-          if (_cartOpen)
-            Positioned.fill(
-              child: GestureDetector(
-                onTap: () => setState(() => _cartOpen = false),
-                child: Container(color: Colors.black54),
+            if (_cartOpen)
+              Positioned.fill(
+                child: GestureDetector(
+                  onTap: () => setState(() => _cartOpen = false),
+                  child: Container(color: Colors.black54),
+                ),
+              ),
+            AnimatedPositioned(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              top: 0,
+              bottom: 0,
+              right: _cartOpen ? 0 : -drawerWidth,
+              width: drawerWidth,
+              child: SafeArea(
+                top: false,
+                bottom: phone,
+                child: CartDrawer(
+                  cepController: _cepController,
+                  onClose: () => setState(() => _cartOpen = false),
+                  onCepSaved: context.read<CartController>().setCep,
+                  onCheckout: _checkout,
+                  onClear: context.read<CartController>().clear,
+                  onCalculateFreight: (cep) => _calculateFreight(context, cep),
+                ),
               ),
             ),
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            top: 0,
-            bottom: 0,
-            right: _cartOpen ? 0 : -drawerWidth,
-            width: drawerWidth,
-            child: CartDrawer(
-              cepController: _cepController,
-              onClose: () => setState(() => _cartOpen = false),
-              onCepSaved: context.read<CartController>().setCep,
-              onCheckout: _checkout,
-              onClear: context.read<CartController>().clear,
-              onCalculateFreight: (cep) => _calculateFreight(context, cep),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildProducts() {
-    final visible = _products.where((product) {
+  List<Product> get _visibleProducts => _products.where((product) {
+      final query = _phone ? _searchQuery : '';
+      if (query.isNotEmpty && !_matchesSearch(product, query)) return false;
       if (_filter == 'all') return true;
       final text = '${product.name} ${product.description} ${product.meta}'.toLowerCase();
       if (_filter == 'mel') {
@@ -428,16 +600,265 @@ class _HomePageState extends State<HomePage> {
       return !text.contains('mel') || text.contains('natural') || text.contains('araçari') || text.contains('aracari');
     }).toList();
 
+  bool _matchesSearch(Product product, String query) {
+    String normalize(String value) => value.toLowerCase()
+        .replaceAll(RegExp('[áàâãä]'), 'a')
+        .replaceAll(RegExp('[éèêë]'), 'e')
+        .replaceAll(RegExp('[íìîï]'), 'i')
+        .replaceAll(RegExp('[óòôõö]'), 'o')
+        .replaceAll(RegExp('[úùûü]'), 'u')
+        .replaceAll('ç', 'c');
+
+    final text = normalize('${product.name} ${product.description} ${product.meta}');
+    return normalize(query).split(RegExp(r'\s+')).every(text.contains);
+  }
+
+  Widget _buildMobileProducts() {
+    final query = _searchQuery;
+    final visible = _visibleProducts;
+    final cardWidth = ((MediaQuery.sizeOf(context).width - 44) / 2)
+        .clamp(130.0, 220.0).toDouble();
+
+    void scrollByCard(int direction) {
+      if (!_mobileShelfController.hasClients) return;
+      final position = _mobileShelfController.position;
+      if (!position.hasContentDimensions) return;
+      final target = (position.pixels + direction * (cardWidth + 12))
+          .clamp(position.minScrollExtent, position.maxScrollExtent)
+          .toDouble();
+      _mobileShelfController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOut,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Expanded(child: _SectionTitle(query.isEmpty ? 'Nossos cafés' : 'Resultados')),
+                if (query.isNotEmpty)
+                  TextButton(
+                    onPressed: () => _updateMobileSearch(''),
+                    child: const Text('Limpar'),
+                  ),
+                if (visible.length > 1) ...[
+                  IconButton(
+                    tooltip: 'Cafés anteriores',
+                    onPressed: () => scrollByCard(-1),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  IconButton(
+                    tooltip: 'Próximos cafés',
+                    onPressed: () => scrollByCard(1),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (query.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Text('Busca por “$query”'),
+            ),
+          const SizedBox(height: 14),
+          if (_loadingProducts) const LinearProgressIndicator(minHeight: 2),
+          if (visible.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Nenhum café encontrado.'),
+            )
+          else
+            ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                dragDevices: {
+                  ...ScrollConfiguration.of(context).dragDevices,
+                  PointerDeviceKind.mouse,
+                },
+              ),
+              child: SingleChildScrollView(
+                controller: _mobileShelfController,
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final product in visible)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: SizedBox(
+                          width: cardWidth,
+                          child: _MobileCoffeeCard(
+                            product: product,
+                            onOpen: () => _openProduct(product),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openProduct(Product product) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: FratheliColors.paper,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  tooltip: 'Fechar detalhes',
+                  onPressed: () => Navigator.pop(sheetContext),
+                  icon: const Icon(Icons.close),
+                ),
+              ),
+              ProductCard(
+                product: product,
+                onAdd: (grind) {
+                  context.read<CartController>().addProduct(product, grind);
+                  Navigator.pop(sheetContext);
+                  setState(() => _cartOpen = true);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCampaignBanner(bool phone) {
+    final campaignUrl = Uri.parse(_whatsappUrl).replace(
+      queryParameters: {
+        'text': 'Olá! Quero pedir o Kit Nativas da promoção Compre 3, leve 4.',
+      },
+    );
+
+    return Image.asset(
+      phone ? 'assets/premium/Mandacaia_Mobile_840x340.webp'
+        : 'assets/premium/Mandacaia_Web_1860x620.webp',
+      excludeFromSemantics: true,
+      frameBuilder: (context, image, frame, wasSynchronouslyLoaded) {
+        if (frame == null) return const SizedBox.shrink();
+
+        return Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: phone ? 840 : 1240),
+            child: Semantics(
+              button: true,
+              label: 'Pedir Kit Nativas pelo WhatsApp. Compre 3, leve 4. '
+                  'Quatro pacotes de 250 gramas por 130 reais. Frete à parte.',
+              child: Material(
+                borderRadius: BorderRadius.circular(18),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  children: [
+                    SizedBox(width: double.infinity, child: image),
+                    Positioned.fill(
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                         // onTap: () => _openUrl(campaignUrl.toString()),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) => PromotionCarousel(
+        products: _products,
+        mobileStorefront: phone,
+        onSelect: _openPromotion,
+      ),
+    );
+  }
+
+  Widget _buildMobileFooter() {
+    return Material(
+      color: FratheliColors.cream,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ExpansionTile(
+              key: _originKey,
+              controller: _mobileOrigin,
+              title: const Text('Nossa origem'),
+              children: const [
+                ListTile(title: Text('Sítio Sombra da Mata · Alfredo Chaves, ES')),
+              ],
+            ),
+            ExpansionTile(
+              key: _processKey,
+              controller: _mobileProcess,
+              title: const Text('Processo com mel'),
+              children: const [
+                ListTile(title: Text('Nos microlotes com mel, usamos mel de abelhas nativas sem ferrão durante a secagem do café.')),
+              ],
+            ),
+            ExpansionTile(
+              key: _contactKey,
+              controller: _mobileContact,
+              title: const Text('Contato'),
+              children: [
+                ListTile(title: const Text('WhatsApp'), onTap: () => _openUrl(_whatsappUrl)),
+                ListTile(title: const Text('Instagram @fratheli_cafe'), onTap: () => _openUrl(_instagramUrl)),
+              ],
+            ),
+            const ExpansionTile(
+              title: Text('Pagamento'),
+              children: [ListTile(title: Text('Pix'))],
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: Text('Frathéli Café · Montanhas Capixabas'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProducts() {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    final visible = _visibleProducts;
+
     return Container(
       color: FratheliColors.paper,
-      padding: const EdgeInsets.symmetric(vertical: 96),
+      padding: EdgeInsets.symmetric(vertical: phone ? 48 : 96),
       child: _PageWidth(
+        horizontalPadding: phone ? 18 : 24,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
             final mobile = width < 660;
             final columns = mobile ? 1 : width < 980 ? 2 : 3;
             final itemWidth = (width - (columns - 1) * 18) / columns;
+            final linkedSkus = <String>{};
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -459,24 +880,42 @@ class _HomePageState extends State<HomePage> {
                     ),
                     SizedBox(
                       width: mobile ? width : math.min(400.0, width * .38),
-                      child: const Text(
+                      child: Text(
                         'Poucos lotes, cada um com uma história e um perfil sensorial próprios. Selecione em grãos ou moído.',
-                        style: TextStyle(color: FratheliColors.text2, height: 1.6),
+                        style: TextStyle(
+                          color: FratheliColors.text2,
+                          fontSize: phone ? 14 : 16,
+                          height: phone ? 1.5 : 1.6,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 34),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _FilterButton(label: 'Todos', selected: _filter == 'all', onTap: () => setState(() => _filter = 'all')),
-                    _FilterButton(label: 'Com mel de abelhas nativas', selected: _filter == 'mel', onTap: () => setState(() => _filter = 'mel')),
-                    _FilterButton(label: 'Processo natural', selected: _filter == 'natural', onTap: () => setState(() => _filter = 'natural')),
-                  ],
-                ),
-                const SizedBox(height: 30),
+                SizedBox(height: phone ? 24 : 34),
+                if (phone)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _FilterButton(compact: true, label: 'Todos', selected: _filter == 'all', onTap: () => setState(() => _filter = 'all')),
+                        const SizedBox(width: 8),
+                        _FilterButton(compact: true, label: 'Mel de abelhas nativas', selected: _filter == 'mel', onTap: () => setState(() => _filter = 'mel')),
+                        const SizedBox(width: 8),
+                        _FilterButton(compact: true, label: 'Natural', selected: _filter == 'natural', onTap: () => setState(() => _filter = 'natural')),
+                      ],
+                    ),
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _FilterButton(label: 'Todos', selected: _filter == 'all', onTap: () => setState(() => _filter = 'all')),
+                      _FilterButton(label: 'Com mel de abelhas nativas', selected: _filter == 'mel', onTap: () => setState(() => _filter = 'mel')),
+                      _FilterButton(label: 'Processo natural', selected: _filter == 'natural', onTap: () => setState(() => _filter = 'natural')),
+                    ],
+                  ),
+                SizedBox(height: phone ? 22 : 30),
                 if (_loadingProducts)
                   const Padding(
                     padding: EdgeInsets.only(bottom: 18),
@@ -492,7 +931,13 @@ class _HomePageState extends State<HomePage> {
                     spacing: 18,
                     runSpacing: 18,
                     children: visible.map((product) {
+                      // The first card is the destination if a SKU is repeated.
+                      final key = linkedSkus.add(product.sku)
+                          ? _promotionProductKeys.putIfAbsent(
+                              product.sku, () => GlobalKey())
+                          : null;
                       return SizedBox(
+                        key: key,
                         width: itemWidth,
                         child: ProductCard(
                           product: product,
@@ -513,31 +958,161 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
+class _MobileCoffeeCard extends StatelessWidget {
+  final Product product;
+  final VoidCallback onOpen;
+
+  const _MobileCoffeeCard({required this.product, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: FratheliColors.cream,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AspectRatio(
+              aspectRatio: 1,
+              child: CatalogProductImage(
+                product: product,
+                fit: BoxFit.contain,
+                fallback: const Center(
+                  child: Icon(Icons.coffee_outlined, size: 36, color: FratheliColors.cherry),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Text(
+                product.name,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+              child: Text(
+                brl(product.price),
+                style: const TextStyle(color: FratheliColors.cherry, fontWeight: FontWeight.w800),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: OutlinedButton(
+                onPressed: onOpen,
+                child: Text(product.inStock ? 'Escolher' : 'Ver café'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MobileShopBar extends StatelessWidget {
+  final int count;
+  final VoidCallback onHome;
+  final VoidCallback onSearch;
+  final VoidCallback onCart;
+  final VoidCallback onMenu;
+
+  const _MobileShopBar({
+    required this.count,
+    required this.onHome,
+    required this.onSearch,
+    required this.onCart,
+    required this.onMenu,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: FratheliColors.espresso,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      elevation: 8,
+      child: Row(
+        children: [
+          _action('Início', const Icon(Icons.home_outlined), onHome),
+          _action('Buscar', const Icon(Icons.search), onSearch),
+          _action(
+            'Sacola',
+            Badge(
+              isLabelVisible: count > 0,
+              label: Text('$count'),
+              backgroundColor: FratheliColors.gold2,
+              textColor: FratheliColors.ink,
+              child: const Icon(Icons.shopping_bag_outlined),
+            ),
+            onCart,
+          ),
+          _action('Menu', const Icon(Icons.menu), onMenu),
+        ],
+      ),
+    );
+  }
+
+  Widget _action(String label, Widget icon, VoidCallback onTap) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconTheme(
+                data: const IconThemeData(color: FratheliColors.gold2, size: 22),
+                child: icon,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: const TextStyle(color: FratheliColors.cream, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AnnouncementBar extends StatelessWidget {
   const _AnnouncementBar();
 
   @override
-  Widget build(BuildContext context) => Container(
-        height: 34,
-        color: FratheliColors.espresso,
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            'SAFRA 2026   •   TORRA FRESCA   •   ENVIAMOS PARA TODO O BRASIL',
-            style: GoogleFonts.dmSans(
-              color: const Color(0xFFEADFCE),
-              fontSize: 11,
-              letterSpacing: 2,
-            ),
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Container(
+      height: phone ? 28 : 34,
+      color: FratheliColors.espresso,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          phone
+              ? 'SAFRA 2026  •  TORRA FRESCA  •  TODO O BRASIL'
+              : 'SAFRA 2026   •   TORRA FRESCA   •   ENVIAMOS PARA TODO O BRASIL',
+          style: GoogleFonts.dmSans(
+            color: const Color(0xFFEADFCE),
+            fontSize: phone ? 8.5 : 11,
+            letterSpacing: phone ? 1.15 : 2,
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 class _PremiumHeader extends StatelessWidget {
   final Map<String, dynamic>? user;
+  final VoidCallback onMenu;
   final VoidCallback onAccount;
   final VoidCallback onCart;
   final VoidCallback onCafes;
@@ -547,6 +1122,7 @@ class _PremiumHeader extends StatelessWidget {
 
   const _PremiumHeader({
     required this.user,
+    required this.onMenu,
     required this.onAccount,
     required this.onCart,
     required this.onCafes,
@@ -565,7 +1141,7 @@ class _PremiumHeader extends StatelessWidget {
         final name = (user?['name'] ?? '').toString().trim();
         final firstName = name.isEmpty ? '' : name.split(RegExp(r'\s+')).first;
         return Container(
-          height: compact ? 86 : 114,
+          height: compact ? 74 : 114,
           decoration: const BoxDecoration(
             color: Color(0xFA15100D),
             border: Border(bottom: BorderSide(color: Color(0x4DE2B85C))),
@@ -576,8 +1152,8 @@ class _PremiumHeader extends StatelessWidget {
               children: [
                 Image.asset(
                   'assets/premium/logo-fratheli.png',
-                  width: compact ? 112 : 150,
-                  height: compact ? 82 : 108,
+                  width: compact ? 96 : 150,
+                  height: compact ? 70 : 108,
                   fit: BoxFit.contain,
                 ),
                 if (desktop) ...[
@@ -589,6 +1165,16 @@ class _PremiumHeader extends StatelessWidget {
                   const Spacer(),
                 ] else
                   const Spacer(),
+                if (!desktop)
+                  IconButton(
+                    tooltip: 'Abrir menu',
+                    onPressed: onMenu,
+                    icon: const Icon(
+                      Icons.menu,
+                      color: FratheliColors.cream,
+                      size: 25,
+                    ),
+                  ),
                 InkWell(
                   onTap: onAccount,
                   borderRadius: BorderRadius.circular(40),
@@ -676,6 +1262,121 @@ class _HeaderLink extends StatelessWidget {
       );
 }
 
+class _MobileMenuSheet extends StatelessWidget {
+  final Map<String, dynamic>? user;
+  final VoidCallback onClose;
+  final VoidCallback onCafes;
+  final VoidCallback onProcess;
+  final VoidCallback onOrigin;
+  final VoidCallback onContact;
+  final VoidCallback onAccount;
+  final VoidCallback onOrders;
+
+  const _MobileMenuSheet({
+    required this.user,
+    required this.onClose,
+    required this.onCafes,
+    required this.onProcess,
+    required this.onOrigin,
+    required this.onContact,
+    required this.onAccount,
+    required this.onOrders,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final loggedIn = user != null;
+    final name = (user?['name'] ?? '').toString().trim();
+    final firstName = name.isEmpty ? '' : name.split(RegExp(r'\s+')).first;
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        decoration: const BoxDecoration(
+          color: FratheliColors.espresso,
+          border: Border(top: BorderSide(color: FratheliColors.gold2, width: 2)),
+        ),
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 24),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+            Row(
+              children: [
+                Image.asset(
+                  'assets/premium/logo-fratheli.png',
+                  width: 112,
+                  height: 78,
+                  fit: BoxFit.contain,
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Fechar menu',
+                  onPressed: onClose,
+                  icon: const Icon(Icons.close, color: FratheliColors.cream),
+                ),
+              ],
+            ),
+            const Divider(color: Color(0x33F4EFE6)),
+            _MobileMenuItem(icon: Icons.local_cafe_outlined, label: 'Cafés', onTap: onCafes),
+            _MobileMenuItem(icon: Icons.hive_outlined, label: 'Processo com mel', onTap: onProcess),
+            _MobileMenuItem(icon: Icons.landscape_outlined, label: 'Nossa origem', onTap: onOrigin),
+            _MobileMenuItem(icon: Icons.chat_bubble_outline, label: 'Contato', onTap: onContact),
+            const Divider(color: Color(0x33F4EFE6)),
+            _MobileMenuItem(
+              icon: Icons.person_outline,
+              label: loggedIn ? 'Minha conta${firstName.isEmpty ? '' : ' · $firstName'}' : 'Entrar',
+              onTap: onAccount,
+              accent: true,
+            ),
+            if (loggedIn)
+              _MobileMenuItem(
+                icon: Icons.receipt_long_outlined,
+                label: 'Meus pedidos e status',
+                onTap: onOrders,
+                accent: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MobileMenuItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool accent;
+
+  const _MobileMenuItem({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.accent = false,
+  });
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+        minVerticalPadding: 12,
+        leading: Icon(
+          icon,
+          color: accent ? FratheliColors.gold2 : FratheliColors.cream,
+        ),
+        title: Text(
+          label,
+          style: TextStyle(
+            color: accent ? FratheliColors.gold2 : FratheliColors.cream,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        trailing: const Icon(Icons.arrow_forward, color: Color(0xFF9F9387), size: 18),
+        onTap: onTap,
+      );
+}
+
 class _HeroSection extends StatelessWidget {
   final VoidCallback onProducts;
   final VoidCallback onProcess;
@@ -687,7 +1388,11 @@ class _HeroSection extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final desktop = constraints.maxWidth >= 920;
-        final visual = _HeroVisual(height: desktop ? 670 : 460);
+        final phone = constraints.maxWidth < 600;
+        final visual = _HeroVisual(
+          height: desktop ? 670 : phone ? 310 : 460,
+          compact: phone,
+        );
         final copy = _HeroCopy(
           desktop: desktop,
           onProducts: onProducts,
@@ -724,13 +1429,17 @@ class _HeroCopy extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context).width;
-    final titleSize = desktop ? math.min(84.0, screen * .055) : math.min(62.0, screen * .135);
+    final phone = screen < 600;
+    final titleSize = (desktop
+        ? math.min(84.0, screen * .055)
+        : math.min(phone ? 44.0 : 62.0, math.max(36.0, screen * .11)))
+        .toDouble();
     return Padding(
       padding: EdgeInsets.fromLTRB(
         desktop ? math.max(52.0, (screen - 1240.0) / 2) : 24.0,
-        desktop ? 70.0 : 58.0,
-        desktop ? 52.0 : 24.0,
-        desktop ? 62.0 : 58.0,
+        desktop ? 70.0 : phone ? 36.0 : 58.0,
+        desktop ? 52.0 : phone ? 20.0 : 24.0,
+        desktop ? 62.0 : phone ? 36.0 : 58.0,
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -763,32 +1472,42 @@ class _HeroCopy extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 650),
             child: const Text(
               'Microlotes cultivados em família nas Montanhas Capixabas, com processos pós-colheita que aproximam duas paixões da nossa terra: o café e as abelhas nativas brasileiras.',
-              style: TextStyle(color: FratheliColors.text2, fontSize: 16, height: 1.65),
+              style: TextStyle(color: FratheliColors.text2, fontSize: 15, height: 1.58),
             ),
           ),
           const SizedBox(height: 30),
+          if (phone)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 50,
+                  child: ElevatedButton(onPressed: onProducts, child: const Text('Escolher meu café')),
+                ),
+                const SizedBox(height: 8),
+                TextButton(onPressed: onProcess, child: const Text('Conhecer o processo  ↗')),
+              ],
+            )
+          else
+            Wrap(
+              spacing: 24,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  height: 50,
+                  child: ElevatedButton(onPressed: onProducts, child: const Text('Escolher meu café')),
+                ),
+                TextButton(onPressed: onProcess, child: const Text('Conhecer o processo  ↗')),
+              ],
+            ),
+          SizedBox(height: phone ? 24 : 42),
           Wrap(
-            spacing: 24,
             runSpacing: 12,
-            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              SizedBox(
-                height: 50,
-                child: ElevatedButton(onPressed: onProducts, child: const Text('Escolher meu café')),
-              ),
-              TextButton(
-                onPressed: onProcess,
-                child: const Text('Conhecer o processo  ↗'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 42),
-          const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _HeroFact('700 m', 'Altitude'),
-              _HeroFact('84–86', 'Pontos'),
-              _HeroFact('100%', 'Arábica', last: true),
+              _HeroFact('700 m', 'Altitude', first: true, compact: phone),
+              _HeroFact('84–86', 'Pontos', compact: phone),
+              _HeroFact('100%', 'Arábica', last: true, compact: phone),
             ],
           ),
         ],
@@ -800,21 +1519,32 @@ class _HeroCopy extends StatelessWidget {
 class _HeroFact extends StatelessWidget {
   final String value;
   final String label;
+  final bool first;
   final bool last;
+  final bool compact;
 
-  const _HeroFact(this.value, this.label, {this.last = false});
+  const _HeroFact(
+    this.value,
+    this.label, {
+    this.first = false,
+    this.last = false,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.only(right: last ? 0 : 22, left: 18),
+        padding: EdgeInsets.only(
+          right: last ? 0 : compact ? 12 : 22,
+          left: first ? 0 : compact ? 12 : 18,
+        ),
         decoration: BoxDecoration(
           border: last ? null : const Border(right: BorderSide(color: FratheliColors.border)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(value, style: GoogleFonts.libreCaslonDisplay(fontSize: 24)),
-            Text(label, style: const TextStyle(color: FratheliColors.muted, fontSize: 10, letterSpacing: 1.1)),
+            Text(value, style: GoogleFonts.libreCaslonDisplay(fontSize: compact ? 21 : 24)),
+            Text(label, style: TextStyle(color: FratheliColors.muted, fontSize: compact ? 9 : 10, letterSpacing: 1.1)),
           ],
         ),
       );
@@ -822,8 +1552,9 @@ class _HeroFact extends StatelessWidget {
 
 class _HeroVisual extends StatelessWidget {
   final double height;
+  final bool compact;
 
-  const _HeroVisual({required this.height});
+  const _HeroVisual({required this.height, this.compact = false});
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -843,11 +1574,11 @@ class _HeroVisual extends StatelessWidget {
               ),
             ),
             Positioned(
-              right: 26,
-              bottom: 26,
+              right: compact ? 18 : 26,
+              bottom: compact ? 18 : 26,
               child: Container(
-                width: 132,
-                height: 132,
+                width: compact ? 104 : 132,
+                height: compact ? 104 : 132,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
@@ -857,8 +1588,8 @@ class _HeroVisual extends StatelessWidget {
                 child: const Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('ORIGEM', style: TextStyle(color: FratheliColors.gold2, fontWeight: FontWeight.w700, letterSpacing: 2, fontSize: 11)),
-                    Text('RASTREÁVEL', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11)),
+                    Text('ORIGEM', style: TextStyle(color: FratheliColors.gold2, fontWeight: FontWeight.w700, letterSpacing: 2, fontSize: 10)),
+                    Text('RASTREÁVEL', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 10)),
                     SizedBox(height: 5),
                     Text('ALFREDO CHAVES · ES', style: TextStyle(color: Color(0xFFEADFCE), fontSize: 7)),
                   ],
@@ -878,8 +1609,9 @@ class _ProcessSection extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final desktop = constraints.maxWidth >= 920;
+        final phone = constraints.maxWidth < 600;
         final image = SizedBox(
-          height: desktop ? 720 : 430,
+          height: desktop ? 720 : phone ? 280 : 430,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -897,7 +1629,10 @@ class _ProcessSection extends StatelessWidget {
         );
         final copy = Container(
           color: FratheliColors.espresso,
-          padding: EdgeInsets.symmetric(horizontal: desktop ? 72 : 24, vertical: desktop ? 74 : 66),
+          padding: EdgeInsets.symmetric(
+            horizontal: desktop ? 72 : phone ? 20 : 24,
+            vertical: desktop ? 74 : phone ? 44 : 66,
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -905,7 +1640,11 @@ class _ProcessSection extends StatelessWidget {
               const _Eyebrow('NOSSO DIFERENCIAL', light: true),
               Text(
                 'Quando o café encontra o meliponário.',
-                style: GoogleFonts.libreCaslonDisplay(color: FratheliColors.cream, fontSize: desktop ? 57 : 48, height: 1.02),
+                style: GoogleFonts.libreCaslonDisplay(
+                  color: FratheliColors.cream,
+                  fontSize: desktop ? 57 : phone ? 35 : 48,
+                  height: 1.02,
+                ),
               ),
               const SizedBox(height: 24),
               const Text(
@@ -975,10 +1714,13 @@ class _OriginSection extends StatelessWidget {
   const _OriginSection();
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Container(
         color: FratheliColors.paper,
-        padding: const EdgeInsets.symmetric(vertical: 98),
+        padding: EdgeInsets.symmetric(vertical: phone ? 52 : 98),
         child: _PageWidth(
+          horizontalPadding: phone ? 20 : 24,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final desktop = constraints.maxWidth >= 760;
@@ -1019,6 +1761,7 @@ class _OriginSection extends StatelessWidget {
           ),
         ),
       );
+  }
 }
 
 class _OriginTag extends StatelessWidget {
@@ -1035,36 +1778,53 @@ class _OriginTag extends StatelessWidget {
 class _ManifestSection extends StatelessWidget {
   const _ManifestSection();
   @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        color: FratheliColors.cream,
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 92),
-        child: Column(
-          children: [
-            const _Eyebrow('MANIFESTO FRATHÉLI'),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 900),
-              child: Text(
-                '“Cada microlote carrega a montanha, o trabalho da família e a coragem de experimentar.”',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.libreCaslonDisplay(color: FratheliColors.ink, fontSize: 47, height: 1.18),
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Container(
+      width: double.infinity,
+      color: FratheliColors.cream,
+      padding: EdgeInsets.symmetric(
+        horizontal: phone ? 20 : 22,
+        vertical: phone ? 52 : 92,
+      ),
+      child: Column(
+        children: [
+          const _Eyebrow('MANIFESTO FRATHÉLI'),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: Text(
+              '“Cada microlote carrega a montanha, o trabalho da família e a coragem de experimentar.”',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.libreCaslonDisplay(
+                color: FratheliColors.ink,
+                fontSize: phone ? 33 : 47,
+                height: 1.18,
               ),
             ),
-            const SizedBox(height: 22),
-            const Text('Café com origem. Café com identidade.', style: TextStyle(color: FratheliColors.cherry, fontWeight: FontWeight.w700)),
-          ],
-        ),
-      );
+          ),
+          const SizedBox(height: 22),
+          const Text(
+            'Café com origem. Café com identidade.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: FratheliColors.cherry, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ContactSection extends StatelessWidget {
   final VoidCallback onWhatsApp;
   const _ContactSection({required this.onWhatsApp});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Container(
         color: FratheliColors.espresso2,
-        padding: const EdgeInsets.symmetric(vertical: 76),
+        padding: EdgeInsets.symmetric(vertical: phone ? 54 : 76),
         child: _PageWidth(
+          horizontalPadding: phone ? 20 : 24,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final desktop = constraints.maxWidth >= 760;
@@ -1076,12 +1836,17 @@ class _ContactSection extends StatelessWidget {
                     width: desktop ? 690 : constraints.maxWidth,
                     child: Text(
                       'Quer encontrar o café certo para a sua xícara?',
-                      style: GoogleFonts.libreCaslonDisplay(color: FratheliColors.cream, fontSize: desktop ? 51 : 43, height: 1.05),
+                      style: GoogleFonts.libreCaslonDisplay(
+                        color: FratheliColors.cream,
+                        fontSize: desktop ? 51 : phone ? 37 : 43,
+                        height: 1.05,
+                      ),
                     ),
                   ),
                 ],
               );
               final button = SizedBox(
+                width: phone ? constraints.maxWidth : null,
                 height: 52,
                 child: ElevatedButton(
                   onPressed: onWhatsApp,
@@ -1095,6 +1860,7 @@ class _ContactSection extends StatelessWidget {
           ),
         ),
       );
+  }
 }
 
 class _Footer extends StatelessWidget {
@@ -1115,53 +1881,82 @@ class _Footer extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Container(
-        color: FratheliColors.espresso,
-        padding: const EdgeInsets.symmetric(vertical: 60),
-        child: _PageWidth(
-          child: Column(
-            children: [
-              Wrap(
-                spacing: 80,
-                runSpacing: 44,
-                children: [
-                  SizedBox(
-                    width: 320,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Image.asset('assets/premium/logo-fratheli.png', width: 176, height: 130, fit: BoxFit.contain),
-                        const Text('Café com origem. Café com identidade.', style: TextStyle(color: Color(0xFFC9BCAD))),
-                      ],
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Container(
+      color: FratheliColors.espresso,
+      padding: EdgeInsets.symmetric(vertical: phone ? 48 : 60),
+      child: _PageWidth(
+        horizontalPadding: phone ? 20 : 24,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final linkWidth = (phone
+                ? math.max(120.0, (constraints.maxWidth - 20) / 2)
+                : 170.0)
+                .toDouble();
+            return Column(
+              children: [
+                Wrap(
+                  spacing: phone ? 20 : 80,
+                  runSpacing: phone ? 34 : 44,
+                  children: [
+                    SizedBox(
+                      width: phone ? constraints.maxWidth : 320,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Image.asset(
+                            'assets/premium/logo-fratheli.png',
+                            width: phone ? 154 : 176,
+                            height: phone ? 112 : 130,
+                            fit: BoxFit.contain,
+                          ),
+                          const Text(
+                            'Café com origem. Café com identidade.',
+                            style: TextStyle(color: Color(0xFFC9BCAD)),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  _FooterLinks(title: 'Explore', links: [('Cafés', onProducts), ('Processo', onProcess), ('Origem', onOrigin)]),
-                  _FooterLinks(title: 'Atendimento', links: [('Instagram', onInstagram), ('WhatsApp', onWhatsApp)]),
-                ],
-              ),
-              const SizedBox(height: 46),
-              const Divider(color: Color(0x33F4EFE6)),
-              const SizedBox(height: 18),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '© ${DateTime.now().year} Frathéli Cafés · Sítio Sombra da Mata${visits == null ? '' : ' · $visits visitas registradas'}',
-                  style: const TextStyle(color: Color(0xFF9F9387), fontSize: 12),
+                    _FooterLinks(
+                      width: linkWidth,
+                      title: 'Explore',
+                      links: [('Cafés', onProducts), ('Processo', onProcess), ('Origem', onOrigin)],
+                    ),
+                    _FooterLinks(
+                      width: linkWidth,
+                      title: 'Atendimento',
+                      links: [('Instagram', onInstagram), ('WhatsApp', onWhatsApp)],
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(height: 46),
+                const Divider(color: Color(0x33F4EFE6)),
+                const SizedBox(height: 18),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '© ${DateTime.now().year} Frathéli Cafés · Sítio Sombra da Mata${visits == null ? '' : ' · $visits visitas registradas'}',
+                    style: const TextStyle(color: Color(0xFF9F9387), fontSize: 12, height: 1.5),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
-      );
+      ),
+    );
+  }
 }
 
 class _FooterLinks extends StatelessWidget {
+  final double width;
   final String title;
   final List<(String, VoidCallback)> links;
-  const _FooterLinks({required this.title, required this.links});
+  const _FooterLinks({this.width = 170, required this.title, required this.links});
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 170,
+        width: width,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1216,17 +2011,31 @@ class _SectionTitle extends StatelessWidget {
   final String text;
   const _SectionTitle(this.text);
   @override
-  Widget build(BuildContext context) => Text(
-        text,
-        style: GoogleFonts.libreCaslonDisplay(color: FratheliColors.ink, fontSize: 55, height: 1.02, letterSpacing: -1.5),
-      );
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Text(
+      text,
+      style: GoogleFonts.libreCaslonDisplay(
+        color: FratheliColors.ink,
+        fontSize: phone ? 38 : 55,
+        height: 1.02,
+        letterSpacing: phone ? -0.8 : -1.5,
+      ),
+    );
+  }
 }
 
 class _FilterButton extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
-  const _FilterButton({required this.label, required this.selected, required this.onTap});
+  final bool compact;
+  const _FilterButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.compact = false,
+  });
   @override
   Widget build(BuildContext context) => OutlinedButton(
         onPressed: onTap,
@@ -1235,9 +2044,12 @@ class _FilterButton extends StatelessWidget {
           foregroundColor: selected ? FratheliColors.paper : FratheliColors.ink,
           side: const BorderSide(color: FratheliColors.border),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(2)),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 12 : 16,
+            vertical: compact ? 10 : 13,
+          ),
         ),
-        child: Text(label),
+        child: Text(label, style: TextStyle(fontSize: compact ? 13 : 14)),
       );
 }
 

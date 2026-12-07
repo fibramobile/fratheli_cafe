@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -103,17 +105,23 @@ class _MinhaContaPageState extends State<MinhaContaPage> {
     final missing = _missingFields();
     final editNow = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        insetPadding: const EdgeInsets.all(20),
+      builder: (dialogContext) {
+        final mobile = MediaQuery.sizeOf(dialogContext).width < 600;
+        return AlertDialog(
+        scrollable: true,
+        insetPadding: EdgeInsets.all(mobile ? 14 : 20),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const _Eyebrow('SEU CADASTRO'),
-            Text('Complete seu perfil', style: GoogleFonts.libreCaslonDisplay(fontSize: 39)),
+            Text(
+              'Complete seu perfil',
+              style: GoogleFonts.libreCaslonDisplay(fontSize: mobile ? 33 : 39),
+            ),
           ],
         ),
         content: SizedBox(
-          width: 480,
+          width: _responsiveDialogWidth(dialogContext, 480),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,7 +155,8 @@ class _MinhaContaPageState extends State<MinhaContaPage> {
             child: const Text('Completar agora'),
           ),
         ],
-      ),
+      );
+      },
     );
     if (editNow == true && mounted) await _openEditProfileDialog();
   }
@@ -174,17 +183,23 @@ class _MinhaContaPageState extends State<MinhaContaPage> {
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        insetPadding: const EdgeInsets.all(16),
+      builder: (dialogContext) {
+        final mobile = MediaQuery.sizeOf(dialogContext).width < 600;
+        return AlertDialog(
+        scrollable: true,
+        insetPadding: EdgeInsets.all(mobile ? 12 : 16),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const _Eyebrow('DADOS PESSOAIS'),
-            Text('Editar cadastro', style: GoogleFonts.libreCaslonDisplay(fontSize: 40)),
+            Text(
+              'Editar cadastro',
+              style: GoogleFonts.libreCaslonDisplay(fontSize: mobile ? 33 : 40),
+            ),
           ],
         ),
         content: SizedBox(
-          width: 620,
+          width: _responsiveDialogWidth(dialogContext, 620),
           child: Form(
             key: formKey,
             child: SingleChildScrollView(
@@ -266,7 +281,8 @@ class _MinhaContaPageState extends State<MinhaContaPage> {
             child: const Text('Salvar alterações'),
           ),
         ],
-      ),
+      );
+      },
     );
 
     name.dispose();
@@ -295,17 +311,23 @@ class _MinhaContaPageState extends State<MinhaContaPage> {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        insetPadding: const EdgeInsets.all(18),
+      builder: (dialogContext) {
+        final mobile = MediaQuery.sizeOf(dialogContext).width < 600;
+        return AlertDialog(
+        scrollable: true,
+        insetPadding: EdgeInsets.all(mobile ? 12 : 18),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const _Eyebrow('SEGURANÇA'),
-            Text('Alterar senha', style: GoogleFonts.libreCaslonDisplay(fontSize: 40)),
+            Text(
+              'Alterar senha',
+              style: GoogleFonts.libreCaslonDisplay(fontSize: mobile ? 33 : 40),
+            ),
           ],
         ),
         content: SizedBox(
-          width: 480,
+          width: _responsiveDialogWidth(dialogContext, 480),
           child: Form(
             key: formKey,
             child: Column(
@@ -361,7 +383,8 @@ class _MinhaContaPageState extends State<MinhaContaPage> {
             child: const Text('Alterar senha'),
           ),
         ],
-      ),
+      );
+      },
     );
 
     current.dispose();
@@ -377,6 +400,7 @@ class _MinhaContaPageState extends State<MinhaContaPage> {
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Scaffold(
       backgroundColor: FratheliColors.paper,
       appBar: PremiumAppBar(
@@ -396,7 +420,12 @@ class _MinhaContaPageState extends State<MinhaContaPage> {
               : RefreshIndicator(
                   onRefresh: () => _loadAccount(),
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 48, 20, 72),
+                    padding: EdgeInsets.fromLTRB(
+                      phone ? 16 : 20,
+                      phone ? 36 : 48,
+                      phone ? 16 : 20,
+                      phone ? 52 : 72,
+                    ),
                     children: [
                       Center(
                         child: ConstrainedBox(
@@ -409,7 +438,7 @@ class _MinhaContaPageState extends State<MinhaContaPage> {
                                 'Sua conta Frathéli.',
                                 style: GoogleFonts.libreCaslonDisplay(
                                   color: FratheliColors.ink,
-                                  fontSize: 56,
+                                  fontSize: phone ? 42 : 56,
                                   height: 1,
                                 ),
                               ),
@@ -501,7 +530,9 @@ class _ProfilePanel extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Container(
         decoration: BoxDecoration(color: Colors.white, border: Border.all(color: FratheliColors.border)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -509,7 +540,7 @@ class _ProfilePanel extends StatelessWidget {
             Container(
               width: double.infinity,
               color: FratheliColors.cream,
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(phone ? 18 : 24),
               child: Row(
                 children: [
                   Container(
@@ -529,7 +560,7 @@ class _ProfilePanel extends StatelessWidget {
                       children: [
                         Text(
                           (user?['name'] ?? 'Cliente Frathéli').toString(),
-                          style: GoogleFonts.libreCaslonDisplay(fontSize: 28),
+                          style: GoogleFonts.libreCaslonDisplay(fontSize: phone ? 24 : 28),
                         ),
                         Text((user?['email'] ?? '—').toString(), style: const TextStyle(color: FratheliColors.muted)),
                       ],
@@ -540,7 +571,7 @@ class _ProfilePanel extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(phone ? 18 : 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -590,6 +621,7 @@ class _ProfilePanel extends StatelessWidget {
           ],
         ),
       );
+  }
 }
 
 class _DataRow extends StatelessWidget {
@@ -598,7 +630,9 @@ class _DataRow extends StatelessWidget {
   final bool last;
   const _DataRow({required this.label, required this.value, this.last = false});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Container(
         padding: const EdgeInsets.symmetric(vertical: 13),
         decoration: BoxDecoration(
           border: last ? null : const Border(bottom: BorderSide(color: FratheliColors.border)),
@@ -606,7 +640,13 @@ class _DataRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(width: 92, child: Text(label, style: const TextStyle(color: FratheliColors.muted, fontSize: 12))),
+            SizedBox(
+              width: phone ? 74 : 92,
+              child: Text(
+                label,
+                style: const TextStyle(color: FratheliColors.muted, fontSize: 12),
+              ),
+            ),
             Expanded(
               child: Text(
                 value.trim().isEmpty ? '—' : value,
@@ -616,6 +656,7 @@ class _DataRow extends StatelessWidget {
           ],
         ),
       );
+  }
 }
 
 class _OrdersCard extends StatelessWidget {
@@ -789,4 +830,13 @@ String _initials(String name) {
 int _asInt(dynamic value) {
   if (value is num) return value.toInt();
   return int.tryParse((value ?? '0').toString()) ?? 0;
+}
+
+double _responsiveDialogWidth(BuildContext context, double maximum) {
+  final screenWidth = MediaQuery.sizeOf(context).width;
+  final mobile = screenWidth < 600;
+  return math.max(
+    180.0,
+    math.min(maximum, screenWidth - (mobile ? 76 : 104)),
+  ).toDouble();
 }

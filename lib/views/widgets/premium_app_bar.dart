@@ -29,7 +29,11 @@ class PremiumAppBar extends StatelessWidget implements PreferredSizeWidget {
       actions: actions,
       bottom: const PreferredSize(
         preferredSize: Size.fromHeight(2),
-        child: Divider(height: 2, thickness: 1, color: Color(0x4DE2B85C)),
+        child: Divider(
+          height: 2,
+          thickness: 1,
+          color: Color(0x4DE2B85C),
+        ),
       ),
     );
   }

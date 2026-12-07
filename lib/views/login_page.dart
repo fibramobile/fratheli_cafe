@@ -52,16 +52,22 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Scaffold(
       backgroundColor: FratheliColors.cream,
       appBar: const PremiumAppBar(),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.all(phone ? 14 : 20),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(30, 34, 30, 30),
+              padding: EdgeInsets.fromLTRB(
+                phone ? 20 : 30,
+                phone ? 28 : 34,
+                phone ? 20 : 30,
+                phone ? 24 : 30,
+              ),
               decoration: BoxDecoration(color: FratheliColors.paper, border: Border.all(color: FratheliColors.border)),
               child: Form(
                 key: _formKey,
@@ -70,7 +76,13 @@ class _LoginPageState extends State<LoginPage> {
                   children: [
                     const Text('ÁREA DO CLIENTE', style: TextStyle(color: FratheliColors.cherry, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.8)),
                     const SizedBox(height: 10),
-                    Text('Entrar', style: GoogleFonts.libreCaslonDisplay(fontSize: 48, height: 1)),
+                    Text(
+                      'Entrar',
+                      style: GoogleFonts.libreCaslonDisplay(
+                        fontSize: phone ? 40 : 48,
+                        height: 1,
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     const Text('Acesse seus pedidos, pagamentos e status de entrega.', style: TextStyle(color: FratheliColors.text2, height: 1.5)),
                     const SizedBox(height: 28),

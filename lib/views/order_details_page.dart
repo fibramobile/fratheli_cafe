@@ -113,6 +113,7 @@ class _OrderView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
     final code = _pick(order, ['order_code', 'id'], fallback: fallbackId);
     final paymentRaw = _pick(order, ['paymentStatus', 'payment_status']);
     final shippingRaw = _pick(order, ['shippingStatus', 'shipping_status']);
@@ -128,28 +129,65 @@ class _OrderView extends StatelessWidget {
         !paymentRaw.toUpperCase().contains('CANCEL');
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 44, 20, 64),
+      padding: EdgeInsets.fromLTRB(
+        phone ? 16 : 20,
+        phone ? 32 : 44,
+        phone ? 16 : 20,
+        phone ? 48 : 64,
+      ),
       children: [
         const _Eyebrow('ACOMPANHAMENTO'),
-        Wrap(
-          spacing: 24,
-          runSpacing: 12,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.end,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Pedido $code', style: GoogleFonts.libreCaslonDisplay(fontSize: 48, height: 1)),
-                if (created.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(_date(created), style: const TextStyle(color: FratheliColors.muted)),
-                ],
+        if (phone)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(
+                'Pedido $code',
+                style: GoogleFonts.libreCaslonDisplay(fontSize: 38, height: 1.05),
+              ),
+              if (created.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(_date(created), style: const TextStyle(color: FratheliColors.muted)),
               ],
-            ),
-            Text(brl(total), style: GoogleFonts.libreCaslonDisplay(color: FratheliColors.cherry, fontSize: 37)),
-          ],
-        ),
+              const SizedBox(height: 14),
+              Text(
+                brl(total),
+                style: GoogleFonts.libreCaslonDisplay(
+                  color: FratheliColors.cherry,
+                  fontSize: 34,
+                ),
+              ),
+            ],
+          )
+        else
+          Wrap(
+            spacing: 24,
+            runSpacing: 12,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Pedido $code',
+                    style: GoogleFonts.libreCaslonDisplay(fontSize: 48, height: 1),
+                  ),
+                  if (created.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(_date(created), style: const TextStyle(color: FratheliColors.muted)),
+                  ],
+                ],
+              ),
+              Text(
+                brl(total),
+                style: GoogleFonts.libreCaslonDisplay(
+                  color: FratheliColors.cherry,
+                  fontSize: 37,
+                ),
+              ),
+            ],
+          ),
         const SizedBox(height: 30),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -275,12 +313,15 @@ class _Panel extends StatelessWidget {
   final Widget child;
   const _Panel({required this.child});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(phone ? 16 : 20),
         decoration: BoxDecoration(color: Colors.white, border: Border.all(color: FratheliColors.border)),
         child: child,
       );
+  }
 }
 
 class _MoneyRow extends StatelessWidget {

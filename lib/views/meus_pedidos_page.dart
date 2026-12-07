@@ -36,6 +36,7 @@ class _MeusPedidosPageState extends State<MeusPedidosPage> {
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return Scaffold(
       backgroundColor: FratheliColors.paper,
       appBar: PremiumAppBar(
@@ -76,7 +77,12 @@ class _MeusPedidosPageState extends State<MeusPedidosPage> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1120),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 42, 20, 72),
+                      padding: EdgeInsets.fromLTRB(
+                        phone ? 16 : 20,
+                        phone ? 32 : 42,
+                        phone ? 16 : 20,
+                        phone ? 52 : 72,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -131,14 +137,21 @@ class _OrdersHero extends StatelessWidget {
   const _OrdersHero({required this.orderCount});
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Container(
         width: double.infinity,
         color: FratheliColors.cream,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1120),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 54, 20, 52),
+              padding: EdgeInsets.fromLTRB(
+                phone ? 16 : 20,
+                phone ? 40 : 54,
+                phone ? 16 : 20,
+                phone ? 40 : 52,
+              ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final desktop = constraints.maxWidth >= 720;
@@ -150,7 +163,7 @@ class _OrdersHero extends StatelessWidget {
                         'Seu café,\npedido a pedido.',
                         style: GoogleFonts.libreCaslonDisplay(
                           color: FratheliColors.ink,
-                          fontSize: desktop ? 58 : 44,
+                          fontSize: desktop ? 58 : phone ? 40 : 44,
                           height: .98,
                           letterSpacing: -1.2,
                         ),
@@ -222,25 +235,33 @@ class _OrdersHero extends StatelessWidget {
           ),
         ),
       );
+  }
 }
 
 class _SectionHeading extends StatelessWidget {
   const _SectionHeading();
 
   @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          Text(
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Row(
+      children: [
+        Flexible(
+          child: Text(
             'Histórico de pedidos',
             style: GoogleFonts.libreCaslonDisplay(
               color: FratheliColors.ink,
-              fontSize: 30,
+              fontSize: phone ? 26 : 30,
             ),
           ),
+        ),
+        if (!phone) ...[
           const SizedBox(width: 16),
           const Expanded(child: Divider(color: FratheliColors.border)),
         ],
-      );
+      ],
+    );
+  }
 }
 
 class _OrderCard extends StatelessWidget {
@@ -250,6 +271,7 @@ class _OrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
     final code = _pick(order, ['order_code', 'id'], fallback: '—');
     final created = _pick(order, ['created_at', 'createdAt'], fallback: '');
     final total = _number(order['total']).toDouble();
@@ -283,7 +305,7 @@ class _OrderCard extends StatelessWidget {
               ),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(phone ? 18 : 24),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final desktop = constraints.maxWidth >= 760;
@@ -499,12 +521,14 @@ class _MessageState extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    return Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(36),
+            padding: EdgeInsets.all(phone ? 24 : 36),
             decoration: BoxDecoration(
               color: FratheliColors.cream,
               border: Border.all(color: FratheliColors.border),
@@ -532,6 +556,7 @@ class _MessageState extends StatelessWidget {
           ),
         ),
       );
+  }
 }
 
 class _Eyebrow extends StatelessWidget {

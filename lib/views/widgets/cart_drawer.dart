@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -74,6 +76,7 @@ class _CartDrawerState extends State<CartDrawer> {
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<CartController>();
+    final phone = MediaQuery.sizeOf(context).width < 600;
 
     return Material(
       color: FratheliColors.paper,
@@ -82,7 +85,7 @@ class _CartDrawerState extends State<CartDrawer> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 16, 14),
+              padding: EdgeInsets.fromLTRB(phone ? 18 : 24, 20, 12, 14),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -91,11 +94,11 @@ class _CartDrawerState extends State<CartDrawer> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const _Eyebrow('SUA SELEÇÃO'),
-                        Text(
-                          'Sacola',
+                      Text(
+                        'Sacola',
                           style: GoogleFonts.libreCaslonDisplay(
                             color: FratheliColors.ink,
-                            fontSize: 42,
+                            fontSize: phone ? 37 : 42,
                             height: 1,
                           ),
                         ),
@@ -113,7 +116,12 @@ class _CartDrawerState extends State<CartDrawer> {
             const Divider(height: 1),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+                padding: EdgeInsets.fromLTRB(
+                  phone ? 18 : 24,
+                  20,
+                  phone ? 18 : 24,
+                  28,
+                ),
                 children: [
                   if (cart.items.isEmpty)
                     const Padding(
@@ -455,25 +463,40 @@ class _CartDrawerState extends State<CartDrawer> {
     return showDialog<Map<String, String>>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        insetPadding: const EdgeInsets.all(16),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const _Eyebrow('FINALIZAR COMPRA'),
-            Text('Dados do pedido', style: GoogleFonts.libreCaslonDisplay(fontSize: 42)),
-          ],
-        ),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
+      builder: (dialogContext) {
+        final screenWidth = MediaQuery.sizeOf(dialogContext).width;
+        final mobile = screenWidth < 600;
+        final dialogWidth = math.max(
+          180.0,
+          math.min(680.0, screenWidth - (mobile ? 72 : 96)),
+        ).toDouble();
+        final fieldWidth = dialogWidth < 680 ? dialogWidth : 328.0;
+
+        return AlertDialog(
+          scrollable: true,
+          insetPadding: EdgeInsets.all(mobile ? 12 : 16),
+          titlePadding: EdgeInsets.fromLTRB(mobile ? 20 : 24, 22, mobile ? 20 : 24, 0),
+          contentPadding: EdgeInsets.fromLTRB(mobile ? 20 : 24, 18, mobile ? 20 : 24, 10),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _Eyebrow('FINALIZAR COMPRA'),
+              Text(
+                'Dados do pedido',
+                style: GoogleFonts.libreCaslonDisplay(fontSize: mobile ? 34 : 42),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: dialogWidth,
+            child: Form(
+              key: formKey,
               child: Wrap(
                 spacing: 12,
                 runSpacing: 12,
                 children: [
                   _DialogField(
+                    width: fieldWidth,
                     controller: name,
                     label: 'Nome completo',
                     validator: (value) => (value ?? '').trim().length < 3
@@ -481,6 +504,7 @@ class _CartDrawerState extends State<CartDrawer> {
                         : null,
                   ),
                   _DialogField(
+                    width: fieldWidth,
                     controller: phone,
                     label: 'WhatsApp',
                     keyboardType: TextInputType.phone,
@@ -490,6 +514,7 @@ class _CartDrawerState extends State<CartDrawer> {
                         : null,
                   ),
                   _DialogField(
+                    width: fieldWidth,
                     controller: cpf,
                     label: 'CPF',
                     keyboardType: TextInputType.number,
@@ -501,7 +526,7 @@ class _CartDrawerState extends State<CartDrawer> {
                   _DialogField(
                     controller: address,
                     label: 'Endereço completo',
-                    width: 680,
+                    width: dialogWidth,
                     maxLines: 3,
                     validator: (value) => (value ?? '').trim().length < 10
                         ? 'Informe o endereço completo'
@@ -511,26 +536,26 @@ class _CartDrawerState extends State<CartDrawer> {
               ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (!(formKey.currentState?.validate() ?? false)) return;
-              Navigator.pop(dialogContext, {
-                'name': name.text.trim(),
-                'phone': phone.text.trim(),
-                'cpf': cpf.text.trim(),
-                'address': address.text.trim(),
-              });
-            },
-            child: const Text('Criar pedido e seguir para o Pix'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (!(formKey.currentState?.validate() ?? false)) return;
+                Navigator.pop(dialogContext, {
+                  'name': name.text.trim(),
+                  'phone': phone.text.trim(),
+                  'cpf': cpf.text.trim(),
+                  'address': address.text.trim(),
+                });
+              },
+              child: Text(mobile ? 'Criar pedido' : 'Criar pedido e seguir para o Pix'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -541,7 +566,14 @@ class _CartDrawerState extends State<CartDrawer> {
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Compra externa', style: GoogleFonts.libreCaslonDisplay(fontSize: 36)),
+        scrollable: true,
+        insetPadding: const EdgeInsets.all(16),
+        title: Text(
+          'Compra externa',
+          style: GoogleFonts.libreCaslonDisplay(
+            fontSize: MediaQuery.sizeOf(dialogContext).width < 600 ? 32 : 36,
+          ),
+        ),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: Column(

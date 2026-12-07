@@ -10,7 +10,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'controllers/cart_controller.dart';
-import 'views/home_page.dart';
+import 'views/home_page2.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
