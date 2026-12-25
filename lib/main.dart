@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fratheli_cafe_web/services/auth_gate.dart';
 import 'package:fratheli_cafe_web/theme/fratheli_colors.dart';
 import 'package:fratheli_cafe_web/views/cadastro_page.dart';
+import 'package:fratheli_cafe_web/views/home_page.dart';
 import 'package:fratheli_cafe_web/views/login_page.dart';
 import 'package:fratheli_cafe_web/views/meus_pedidos_page.dart';
 import 'package:fratheli_cafe_web/views/minha_conta_page.dart';
@@ -10,7 +11,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import 'controllers/cart_controller.dart';
-import 'views/home_page2.dart';
+
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();

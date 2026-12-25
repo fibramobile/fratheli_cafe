@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../services/order_service.dart';
 import '../theme/fratheli_colors.dart';
 import '../utils/formatters.dart';
+import 'pix_payment_page.dart';
 import 'widgets/premium_app_bar.dart';
 
 class OrderDetailsPage extends StatefulWidget {
@@ -49,15 +49,12 @@ class _OrderDetailsPageState extends State<OrderDetailsPage> {
   }
 
   Future<void> _pay(String code) async {
-    final uri = Uri.parse(
-      'https://frathelicafe.com.br/pagamento_order.html?orderId=${Uri.encodeComponent(code)}',
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PixPaymentPage(orderCode: code),
+      ),
     );
-    final success = await launchUrl(uri, mode: LaunchMode.platformDefault);
-    if (!success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível abrir o pagamento.')),
-      );
-    }
+    if (mounted) await _refresh();
   }
 
   @override
@@ -217,7 +214,7 @@ class _OrderView extends StatelessWidget {
             child: ElevatedButton.icon(
               onPressed: () => onPay(code),
               icon: const Icon(Icons.pix),
-              label: const Text('Abrir pagamento Pix'),
+              label: const Text('Pagar com Pix'),
             ),
           ),
         ],

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
-import '../views/home_page2.dart';
+import '../views/home_page.dart';
 import '../views/login_page.dart';
 
 

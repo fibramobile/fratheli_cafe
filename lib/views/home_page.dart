@@ -14,6 +14,7 @@ import '../models/product.dart';
 import '../services/auth_service.dart';
 import '../theme/fratheli_colors.dart';
 import '../utils/formatters.dart';
+import 'pix_payment_page.dart';
 import 'widgets/cart_drawer.dart';
 import 'widgets/catalog_product_image.dart';
 import 'widgets/product_card.dart';
@@ -29,7 +30,6 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   static const _instagramUrl = 'https://www.instagram.com/fratheli_cafe';
   static const _whatsappUrl = 'https://wa.me/5527996033401';
-  static const _paymentUrl = 'https://frathelicafe.com.br/pagamento_order.html?orderId=';
   static const _catalogUrl =
       'https://smapps.16mb.com/fratheli/app/products/get_products.php';
   static const _visitUrl = 'https://frathelicafe.com.br/contador_visitas.php';
@@ -439,9 +439,14 @@ class _HomePageState extends State<HomePage> {
       final cart = context.read<CartController>();
       final orderCode = (cart.lastOrderId ?? '').trim();
       if (orderCode.isEmpty) throw Exception('Pedido ainda não foi criado.');
-      await _openUrl('$_paymentUrl${Uri.encodeComponent(orderCode)}');
+      // O pedido já foi criado no servidor. Não o recrie ao voltar do Pix.
       cart.clear();
-      if (mounted) setState(() => _cartOpen = false);
+      setState(() => _cartOpen = false);
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => PixPaymentPage(orderCode: orderCode),
+        ),
+      );
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
