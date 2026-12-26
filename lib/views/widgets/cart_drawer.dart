@@ -169,6 +169,7 @@ class _CartDrawerState extends State<CartDrawer> {
                         Expanded(
                           child: TextField(
                             controller: widget.cepController,
+                            onChanged: widget.onCepSaved,
                             inputFormatters: [_cepMask],
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(hintText: '00000-000'),
@@ -387,6 +388,8 @@ class _CartDrawerState extends State<CartDrawer> {
               'qty': item.quantity,
               'name': item.product.name,
               'grind': item.grind,
+              if (item.product.grams != null) 'weightGrams': item.product.grams,
+              if (item.product.parentSku != null) 'parentSku': item.product.parentSku,
               'unitPrice': item.product.price,
               'lineTotal': item.product.price * item.quantity,
             })
