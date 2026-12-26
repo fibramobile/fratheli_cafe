@@ -136,7 +136,7 @@ class Product {
     this.widthCm = 14,
     this.lengthCm = 20,
     this.size,
-    this.grindOptions = const [],
+    this.grindOptions = const ['Grão', 'Moído'],
     this.defaultGrind,
     this.stockKey,
     this.weightOptions = const [],
@@ -154,7 +154,7 @@ class Product {
     final grindList = (json['grindOptions'] as List?)
         ?.whereType<String>()
         .toList() ??
-        const [];
+        const ['Grão', 'Moído'];
 
     return Product(
       sku: json['sku'] ?? '',
