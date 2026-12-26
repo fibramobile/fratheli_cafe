@@ -169,7 +169,6 @@ class _CartDrawerState extends State<CartDrawer> {
                         Expanded(
                           child: TextField(
                             controller: widget.cepController,
-                            onChanged: widget.onCepSaved,
                             inputFormatters: [_cepMask],
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(hintText: '00000-000'),
