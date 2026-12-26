@@ -217,7 +217,7 @@ class CartController extends ChangeNotifier {
 
     for (final item in items) {
       buffer.writeln(
-        '- ${item.quantity}x ${item.product.name} (${item.grind}) '
+        '- ${item.quantity}x ${item.product.name}${item.grind.isEmpty ? '' : ' (${item.grind})'} '
             '— ${brl(item.product.price * item.quantity)}',
       );
     }
