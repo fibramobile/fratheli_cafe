@@ -644,7 +644,7 @@ class _CartLine extends StatelessWidget {
                 Text(item.product.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 3),
                 Text(
-                  '${item.grind} · ${brl(item.product.price)} cada',
+                  item.grind.isEmpty ? '${brl(item.product.price)} cada' : '${item.grind} · ${brl(item.product.price)} cada',
                   style: const TextStyle(color: FratheliColors.muted, fontSize: 12),
                 ),
               ],
