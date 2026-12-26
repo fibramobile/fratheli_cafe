@@ -16,6 +16,22 @@ Product sample() => Product.fromJson({
 });
 
 void main() {
+  test('moagem vazia explícita é preservada e ausente mantém compatibilidade', () {
+    final honey = Product.fromJson({
+      'sku': 'MEL', 'name': '50ml', 'fallbackPrice': 20,
+      'grindOptions': [], 'defaultGrind': null,
+    });
+    expect(honey.grindOptions, isEmpty);
+    expect(honey.purchasableWeights.single.grindOptions, isEmpty);
+    expect(sample().grindOptions, ['Grão', 'Moído']);
+    final cart = CartController();
+    cart.addProduct(honey, '');
+    cart.addProduct(honey, '');
+    expect(cart.items.single.quantity, 2);
+    expect(cart.subtotal, 40);
+    expect(cart.buildWhatsMessage(), isNot(contains('()')));
+    cart.dispose();
+  });
   test('preços, pesos e SKUs independentes', () {
     final base = sample();
     final options = base.purchasableWeights;
