@@ -20,17 +20,6 @@ enum FreightMode { calculated, free, combine, external }
 class CartController extends ChangeNotifier {
   final List<CartItem> _items = [];
   String? _cep;
-  int _revision = 0;
-  int get revision => _revision;
-
-  void _invalidateQuote() {
-    _revision++;
-    if (freightMode == FreightMode.calculated) {
-      freightValue = null;
-      freightService = null;
-      freightDeadline = null;
-    }
-  }
   String? lastOrderId;
 
   List<CartItem> get items => List.unmodifiable(_items);
@@ -50,7 +39,6 @@ class CartController extends ChangeNotifier {
   String? externalDescription;
 
   void setExternalMode() {
-    _revision++;
     freightMode = FreightMode.external;
     notifyListeners();
   }
@@ -97,7 +85,6 @@ class CartController extends ChangeNotifier {
 
   /// ✅ NOVO: setar Frete Grátis
   void setFreeFreight() {
-    _revision++;
     freightMode = FreightMode.free;
     freightValue = 0.0;
     freightService = 'Frete grátis';
@@ -107,7 +94,6 @@ class CartController extends ChangeNotifier {
 
   /// ✅ NOVO: setar "Frete a combinar"
   void setFreightToCombine() {
-    _revision++;
     freightMode = FreightMode.combine;
     freightValue = 0.0; // não cobra agora
     freightService = 'Frete a combinar';
@@ -117,10 +103,7 @@ class CartController extends ChangeNotifier {
 
   /// ✅ NOVO: voltar para modo calculado (opcional)
   void setCalculatedMode() {
-    if (freightMode != FreightMode.calculated) {
-      freightMode = FreightMode.calculated;
-      _invalidateQuote();
-    }
+    freightMode = FreightMode.calculated;
     // você decide se limpa ou mantém o último frete:
     // freightValue = null;
     // freightService = null;
@@ -129,7 +112,6 @@ class CartController extends ChangeNotifier {
   }
 
   void clearFreight() {
-    _revision++;
     freightValue = null;
     freightService = null;
     freightDeadline = null;
@@ -156,7 +138,6 @@ class CartController extends ChangeNotifier {
     required String title,
     String? description,
   }) {
-    _revision++;
     freightMode = FreightMode.external;
 
     externalTitle = title.trim();
@@ -199,7 +180,6 @@ class CartController extends ChangeNotifier {
         ),
       );
     }
-    _invalidateQuote();
     notifyListeners();
   }
 
@@ -214,21 +194,16 @@ class CartController extends ChangeNotifier {
     if (_items[index].quantity <= 0) {
       _items.removeAt(index);
     }
-    _invalidateQuote();
     notifyListeners();
   }
 
   void clear() {
     _items.clear();
-    _revision++;
     clearFreight();
     notifyListeners();
   }
 
   void setCep(String cep) {
-    if ((_cep ?? '').replaceAll(RegExp(r'\D'), '') != cep.replaceAll(RegExp(r'\D'), '')) {
-      _invalidateQuote();
-    }
     _cep = cep;
     notifyListeners();
   }
