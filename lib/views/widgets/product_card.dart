@@ -10,7 +10,7 @@ import 'catalog_product_image.dart';
 
 class ProductCard extends StatefulWidget {
   final Product product;
-  final void Function(String grind) onAdd;
+  final void Function(Product selection, String grind) onAdd;
 
   const ProductCard({
     super.key,
@@ -24,6 +24,10 @@ class ProductCard extends StatefulWidget {
 
 class _ProductCardState extends State<ProductCard> {
   late String _selectedGrind;
+  late String _selectedSku;
+  List<Product> get _weights => widget.product.purchasableWeights;
+  Product get _selection => _weights.firstWhere(
+      (product) => product.sku == _selectedSku, orElse: () => _weights.first);
 
   List<String> get _options => widget.product.grindOptions.isEmpty
       ? const ['Grão', 'Moído']
@@ -48,6 +52,7 @@ class _ProductCardState extends State<ProductCard> {
   @override
   void initState() {
     super.initState();
+    _selectedSku = widget.product.sku;
     final preferred = widget.product.defaultGrind;
     _selectedGrind = preferred != null && _options.contains(preferred)
         ? preferred
@@ -57,12 +62,16 @@ class _ProductCardState extends State<ProductCard> {
   @override
   void didUpdateWidget(covariant ProductCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.product.sku != widget.product.sku ||
+        !_weights.any((p) => p.sku == _selectedSku)) {
+      _selectedSku = widget.product.sku;
+    }
     if (!_options.contains(_selectedGrind)) _selectedGrind = _options.first;
   }
 
   @override
   Widget build(BuildContext context) {
-    final product = widget.product;
+    final product = _selection;
     final phone = MediaQuery.sizeOf(context).width < 600;
     final hasDiscount = product.originalPrice != null &&
         product.originalPrice! > product.price;
@@ -182,6 +191,31 @@ class _ProductCardState extends State<ProductCard> {
                       }
                     },
                   ),
+                  if (_weights.length > 1) ...[
+                    const SizedBox(height: 12),
+                    Text('PESO DA EMBALAGEM', style: GoogleFonts.dmSans(
+                      color: FratheliColors.ink, fontSize: 10,
+                      fontWeight: FontWeight.w700, letterSpacing: 1.2,
+                    )),
+                    const SizedBox(height: 7),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('weight-${widget.product.sku}-$_selectedSku'),
+                      value: _selection.sku,
+                      isExpanded: true,
+                      icon: const Icon(Icons.keyboard_arrow_down, size: 18),
+                      decoration: const InputDecoration(
+                        isDense: true, contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        fillColor: Colors.white,
+                      ),
+                      items: _weights.map((p) => DropdownMenuItem(
+                        value: p.sku,
+                        child: Text(WeightOption.label(p.grams!)),
+                      )).toList(),
+                      onChanged: (value) {
+                        if (value != null) setState(() => _selectedSku = value);
+                      },
+                    ),
+                  ],
                   SizedBox(height: phone ? 15 : 18),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -201,7 +235,7 @@ class _ProductCardState extends State<ProductCard> {
                               )
                             else
                               Text(
-                                'a partir de',
+                                'Preço da embalagem',
                                 style: GoogleFonts.dmSans(
                                   color: FratheliColors.muted,
                                   fontSize: 10,
@@ -222,7 +256,7 @@ class _ProductCardState extends State<ProductCard> {
                         height: 46,
                         child: ElevatedButton(
                           onPressed: product.inStock
-                              ? () => widget.onAdd(_selectedGrind)
+                              ? () => widget.onAdd(_selection, _selectedGrind)
                               : null,
                           child:
                               Text(product.inStock ? 'Adicionar' : 'Esgotado'),
@@ -274,6 +308,9 @@ class _ProductCardState extends State<ProductCard> {
                 style: const TextStyle(color: FratheliColors.text2, height: 1.55),
               ),
               const SizedBox(height: 18),
+              _fact('Peso', _selection.grams == null ? (_selection.size ?? '—') : WeightOption.label(_selection.grams!)),
+              _fact('Preço', brl(_selection.price)),
+              _fact('Moagem', _selectedGrind),
               _fact('Origem', 'Alfredo Chaves · ES'),
               _fact('Altitude', '700 m'),
               _fact('Processo', _process(widget.product)),
@@ -289,7 +326,7 @@ class _ProductCardState extends State<ProductCard> {
           ElevatedButton(
             onPressed: widget.product.inStock
                 ? () {
-                    widget.onAdd(_selectedGrind);
+                    widget.onAdd(_selection, _selectedGrind);
                     Navigator.pop(dialogContext);
                   }
                 : null,
