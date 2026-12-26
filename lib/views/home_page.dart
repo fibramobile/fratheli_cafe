@@ -261,14 +261,10 @@ class _HomePageState extends State<HomePage> {
   Future<void> _calculateFreight(BuildContext context, String cep) async {
     final cart = context.read<CartController>();
     final normalizedCep = cep.replaceAll(RegExp(r'\D'), '');
-    final quoteRevision = cart.revision;
     final totalPackages = cart.items.fold<int>(
-      0, (total, item) => total + item.product.freightUnits * item.quantity,
+      0,
+      (total, item) => total + item.quantity,
     );
-    final weight = cart.items.fold<double>(
-      0, (total, item) => total + item.product.freightWeightKg * item.quantity,
-    );
-    final declared = cart.subtotal;
 
     try {
       if (normalizedCep.length != 8) {
@@ -281,8 +277,6 @@ class _HomePageState extends State<HomePage> {
       final uri = Uri.parse(_freightUrl).replace(queryParameters: {
         'cep': normalizedCep,
         'qtd': totalPackages.toString(),
-        'peso_kg': weight.toStringAsFixed(2),
-        'valor_declarado': declared.toStringAsFixed(2),
       });
       final response = await http.get(uri).timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) throw Exception('HTTP ${response.statusCode}');
@@ -290,10 +284,6 @@ class _HomePageState extends State<HomePage> {
       if (data is! Map || data['ok'] != true) {
         throw Exception(data is Map ? (data['erro'] ?? 'Falha ao calcular frete') : 'Resposta inválida');
       }
-      if (data['versao'] != 'pesos-01') {
-        throw Exception('O servidor de frete precisa ser atualizado.');
-      }
-      if (cart.revision != quoteRevision) return;
       final rawOptions = data['opcoes'];
       if (rawOptions is! List || rawOptions.isEmpty) {
         throw Exception('Nenhuma opção de frete disponível para este CEP.');
@@ -412,7 +402,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       );
-      if (selected == null || cart.revision != quoteRevision) return;
+      if (selected == null) return;
       final value = _toNum(selected['valor']).toDouble();
       final service = (selected['transportadora'] ?? 'Frete').toString();
       final deadline = (selected['prazo'] ?? '').toString();
