@@ -87,12 +87,6 @@ class Product {
   final String? parentSku;
 
   int? get grams => WeightOption.parseGrams(size) ?? WeightOption.parseGrams(name);
-  int get freightUnits {
-    final net = grams ?? (weightKg * 1000).round();
-    final units = (net / 250).ceil();
-    return units < 1 ? 1 : units;
-  }
-  double get freightWeightKg => freightUnits * 0.30;
 
   List<Product> get purchasableWeights {
     final options = <Product>[this];
@@ -177,8 +171,7 @@ class Product {
       meta: json['meta'] ?? '',
       inStock: json['inStock'] ?? true,
       pricingName: pricingName, // 🔥 armazenado!
-      weightKg: (json['weightKg'] as num?)?.toDouble() ??
-          (WeightOption.parseGrams(json['size']?.toString() ?? rawName.toString()) ?? 250) / 1000,
+      weightKg: (json['weightKg'] ?? 0.25).toDouble(),
       heightCm: (json['heightCm'] ?? 8).toDouble(),
       widthCm: (json['widthCm'] ?? 14).toDouble(),
       lengthCm: (json['lengthCm'] ?? 20).toDouble(),
