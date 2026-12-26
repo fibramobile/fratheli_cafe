@@ -29,9 +29,7 @@ class _ProductCardState extends State<ProductCard> {
   Product get _selection => _weights.firstWhere(
       (product) => product.sku == _selectedSku, orElse: () => _weights.first);
 
-  List<String> get _options => widget.product.grindOptions.isEmpty
-      ? const ['Grão', 'Moído']
-      : widget.product.grindOptions;
+  List<String> get _options => widget.product.grindOptions;
 
   String get _name {
     final pricingName = widget.product.pricingName?.trim() ?? '';
@@ -56,7 +54,7 @@ class _ProductCardState extends State<ProductCard> {
     final preferred = widget.product.defaultGrind;
     _selectedGrind = preferred != null && _options.contains(preferred)
         ? preferred
-        : _options.first;
+        : (_options.isEmpty ? '' : _options.first);
   }
 
   @override
@@ -66,7 +64,11 @@ class _ProductCardState extends State<ProductCard> {
         !_weights.any((p) => p.sku == _selectedSku)) {
       _selectedSku = widget.product.sku;
     }
-    if (!_options.contains(_selectedGrind)) _selectedGrind = _options.first;
+    if (!_options.contains(_selectedGrind)) {
+      final preferred = widget.product.defaultGrind;
+      _selectedGrind = preferred != null && _options.contains(preferred)
+          ? preferred : (_options.isEmpty ? '' : _options.first);
+    }
   }
 
   @override
@@ -154,6 +156,7 @@ class _ProductCardState extends State<ProductCard> {
                       height: 1.4,
                     ),
                   ),
+                  if (_options.isNotEmpty) ...[
                   SizedBox(height: phone ? 15 : 18),
                   Text(
                     'COMO PREFERE?',
@@ -191,6 +194,7 @@ class _ProductCardState extends State<ProductCard> {
                       }
                     },
                   ),
+                  ],
                   if (_weights.length > 1) ...[
                     const SizedBox(height: 12),
                     Text('PESO DA EMBALAGEM', style: GoogleFonts.dmSans(
@@ -310,7 +314,7 @@ class _ProductCardState extends State<ProductCard> {
               const SizedBox(height: 18),
               _fact('Peso', _selection.grams == null ? (_selection.size ?? '—') : WeightOption.label(_selection.grams!)),
               _fact('Preço', brl(_selection.price)),
-              _fact('Moagem', _selectedGrind),
+              if (_selectedGrind.isNotEmpty) _fact('Moagem', _selectedGrind),
               _fact('Origem', 'Alfredo Chaves · ES'),
               _fact('Altitude', '700 m'),
               _fact('Processo', _process(widget.product)),
