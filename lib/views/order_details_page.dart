@@ -231,7 +231,7 @@ class _OrderView extends StatelessWidget {
                     : <String, dynamic>{};
                 final name = _pick(item, ['name'], fallback: 'Café Frathéli');
                 final quantity = _pick(item, ['qty', 'quantity'], fallback: '1');
-                final grind = _pick(item, ['grind'], fallback: '—');
+                final grind = _pick(item, ['grind'], fallback: '');
                 final lineTotal = _number(item['lineTotal'] ?? item['line_total'] ?? item['price']).toDouble();
                 return Container(
                   padding: const EdgeInsets.symmetric(vertical: 14),
@@ -251,7 +251,7 @@ class _OrderView extends StatelessWidget {
                           children: [
                             Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
                             const SizedBox(height: 4),
-                            Text('$quantity unidade(s) · $grind', style: const TextStyle(color: FratheliColors.muted, fontSize: 12)),
+                            Text(grind.isEmpty ? '$quantity unidade(s)' : '$quantity unidade(s) · $grind', style: const TextStyle(color: FratheliColors.muted, fontSize: 12)),
                           ],
                         ),
                       ),
