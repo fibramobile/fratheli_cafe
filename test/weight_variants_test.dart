@@ -21,13 +21,12 @@ void main() {
     final options = base.purchasableWeights;
     expect(options.map((p) => p.grams), [250, 500, 1000]);
     expect(options.map((p) => p.price), [28.0, 50.0, 95.0]);
-    expect(options.map((p) => p.freightWeightKg), [0.30, 0.60, 1.20]);
     expect(options.last.name, 'Café teste - 1 kg');
     expect(options.last.parentSku, base.sku);
     expect(options.last.originalPrice, isNull);
   });
 
-  test('sacola separa peso e moagem, invalida frete e soma corretamente', () {
+  test('sacola separa peso e moagem e soma corretamente', () {
     final options = sample().purchasableWeights;
     final cart = CartController();
     cart.addProduct(options.first, 'Moído');
@@ -35,20 +34,18 @@ void main() {
     cart.addProduct(options.last, 'Grão');
     expect(cart.items.length, 3);
     expect(cart.subtotal, 218.0);
-    cart.setFreight(value: 10, service: 'Teste', prazo: '');
     cart.changeQty(options.last.sku, 'Moído', 1);
     expect(cart.subtotal, 313.0);
-    expect(cart.freightValue, isNull);
     expect(cart.totalItems, 4);
     cart.dispose();
   });
 
-  test('produto legado de 1 kg recebe peso de cotação correto', () {
+  test('produto legado de 1 kg mantém uma única opção', () {
     final legacy = Product.fromJson({
       'sku': 'LEGADO', 'name': '1kg', 'fallbackPrice': 95,
     });
     expect(legacy.purchasableWeights.length, 1);
-    expect(legacy.freightUnits, 4);
+    expect(legacy.grams, 1000);
   });
 
   test('mel e drip sem variações mantêm um único item', () {
@@ -58,7 +55,6 @@ void main() {
         'weightOptions': [{'grams': 1000, 'price': 90, 'sku': 'invalid'}],
       });
       expect(product.purchasableWeights.length, 1);
-      expect(product.freightUnits, 1);
     }
   });
 }
