@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../controllers/cart_controller.dart';
 import '../../services/auth_service.dart';
@@ -37,6 +38,18 @@ class CartDrawer extends StatefulWidget {
 class _CartDrawerState extends State<CartDrawer> {
   bool _calculating = false;
   bool _finishing = false;
+
+  // Somente homologação; o release padrão continua com Pix.
+  static const bool _cardTestEnabled =
+      bool.fromEnvironment('FRATHELI_CARD_TEST', defaultValue: false);
+  bool _useTestCard = false;
+
+  bool _showPaymentMethods(CartController cart) =>
+      _cardTestEnabled && cart.items.isNotEmpty &&
+      cart.freightMode != FreightMode.external;
+
+  bool _isTestCard(CartController cart) =>
+      _showPaymentMethods(cart) && _useTestCard;
 
   final _cepMask = MaskTextInputFormatter(
     mask: '#####-###',
@@ -219,6 +232,45 @@ class _CartDrawerState extends State<CartDrawer> {
                   ],
                   const SizedBox(height: 22),
                   _Totals(cart: cart),
+                  if (_showPaymentMethods(cart)) ...[
+                    const SizedBox(height: 22),
+                    const _Eyebrow('FORMA DE PAGAMENTO'),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          avatar: const Icon(Icons.qr_code, size: 18),
+                          label: const Text('Pix'),
+                          selected: !_useTestCard,
+                          onSelected: _finishing ? null : (_) =>
+                              setState(() => _useTestCard = false),
+                        ),
+                        ChoiceChip(
+                          avatar: const Icon(Icons.credit_card, size: 18),
+                          label: const Text('Cartão de crédito (teste)'),
+                          selected: _useTestCard,
+                          onSelected: _finishing ? null : (_) =>
+                              setState(() => _useTestCard = true),
+                        ),
+                      ],
+                    ),
+                    if (_useTestCard) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        color: FratheliColors.cream,
+                        child: const Text(
+                          'Homologação: abre o pagamento simulado de R\$ 50,00 '
+                          'em outra aba. Não envia a sacola nem cria pedido real. '
+                          'Não utilize cartão real.',
+                          style: TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ],
                   const SizedBox(height: 18),
                   SizedBox(
                     height: 52,
@@ -233,7 +285,9 @@ class _CartDrawerState extends State<CartDrawer> {
                                 color: Colors.white,
                               ),
                             )
-                          : const Text('Continuar para o pedido'),
+                          : Text(_isTestCard(cart)
+                              ? 'Testar pagamento com cartão'
+                              : 'Continuar para o pedido'),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -274,6 +328,12 @@ class _CartDrawerState extends State<CartDrawer> {
     final cart = context.read<CartController>();
     if (cart.items.isEmpty) {
       _message('Sua sacola está vazia.');
+      return;
+    }
+
+    // O laboratório nunca passa pela criação de pedidos ou pelo Pix.
+    if (_isTestCard(cart)) {
+      await _openCardTest();
       return;
     }
 
@@ -372,6 +432,26 @@ class _CartDrawerState extends State<CartDrawer> {
       widget.onCheckout();
     } catch (error) {
       if (mounted) _message(error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _finishing = false);
+    }
+  }
+
+  Future<void> _openCardTest() async {
+    if (_finishing) return;
+    setState(() => _finishing = true);
+    try {
+      final opened = await launchUrl(
+        Uri.parse('https://frathelicafe.com.br/mercadopago_teste_mysql.php'),
+        webOnlyWindowName: '_blank',
+      );
+      if (!opened && mounted) {
+        _message('Não foi possível abrir o ambiente de teste do cartão.');
+      }
+    } catch (_) {
+      if (mounted) {
+        _message('Não foi possível abrir o ambiente de teste do cartão.');
+      }
     } finally {
       if (mounted) setState(() => _finishing = false);
     }
