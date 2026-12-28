@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -262,11 +263,11 @@ class _CartDrawerState extends State<CartDrawer> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(12),
                         color: FratheliColors.cream,
-                        child: const Text(
-                          'Homologação: abre o pagamento simulado de R\$ 50,00 '
-                          'em outra aba. Não envia a sacola nem cria pedido real. '
-                          'Não utilize cartão real.',
-                          style: TextStyle(fontSize: 13),
+                        child: Text(
+                          'Homologação: subtotal em teste ${brl(cart.subtotal)}. '
+                          'O servidor valida os produtos e seus preços. '
+                          'Sem frete e sem criar pedido real. Não utilize cartão real.',
+                          style: const TextStyle(fontSize: 13),
                         ),
                       ),
                     ],
@@ -333,7 +334,7 @@ class _CartDrawerState extends State<CartDrawer> {
 
     // O laboratório nunca passa pela criação de pedidos ou pelo Pix.
     if (_isTestCard(cart)) {
-      await _openCardTest();
+      await _openCardTest(cart);
       return;
     }
 
@@ -437,12 +438,38 @@ class _CartDrawerState extends State<CartDrawer> {
     }
   }
 
-  Future<void> _openCardTest() async {
+  Future<void> _openCardTest(CartController cart) async {
     if (_finishing) return;
+    if (cart.items.length > 20 || cart.subtotal < 1 || cart.subtotal > 1000 ||
+        !cart.subtotal.isFinite || cart.items.any((item) =>
+            item.quantity < 1 || item.quantity > 50 ||
+            !item.product.price.isFinite || item.product.price <= 0) ||
+        cart.totalItems > 100) {
+      _message('Carrinho fora dos limites de homologação (R\$ 1 a R\$ 1.000).');
+      return;
+    }
     setState(() => _finishing = true);
     try {
+      // Envia somente os dados do catálogo, sem cliente, endereço ou frete.
+      // O PHP consulta o catálogo oficial e recalcula todos os valores.
+      final payload = jsonEncode({
+        'items': cart.items.map((item) => {
+          'sku': item.product.sku,
+          'qty': item.quantity,
+          'grind': item.grind,
+          'unitPrice': item.product.price.toStringAsFixed(2),
+          'lineTotal': (item.product.price * item.quantity).toStringAsFixed(2),
+        }).toList(),
+        'subtotal': cart.subtotal.toStringAsFixed(2),
+      });
+      final url = Uri.https('frathelicafe.com.br',
+          '/mercadopago_carrinho_teste.php', {'cart': payload});
+      if (utf8.encode(payload).length > 4096 || url.toString().length > 7000) {
+        if (mounted) _message('Reduza a quantidade de itens distintos para o teste.');
+        return;
+      }
       final opened = await launchUrl(
-        Uri.parse('https://frathelicafe.com.br/mercadopago_teste_mysql.php'),
+        url,
         webOnlyWindowName: '_blank',
       );
       if (!opened && mounted) {
