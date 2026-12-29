@@ -267,6 +267,11 @@ class OrderService {
     Map<String, dynamic>? status,
   ) {
     if (status == null || status['found'] != true) return order;
+    // O webhook do Mercado Pago e o MySQL são a fonte de status do cartão.
+    final provider = (order['payment_provider'] ?? order['paymentProvider'] ?? '')
+        .toString().trim().toUpperCase();
+    if (provider == 'MERCADO_PAGO' ||
+        _orderCode(order).toLowerCase().startsWith('ord_card_')) return order;
 
     final merged = Map<String, dynamic>.from(order);
     final paymentStatus = status['paymentStatus']?.toString().trim() ?? '';
