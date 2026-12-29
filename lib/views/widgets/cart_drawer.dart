@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -47,7 +48,7 @@ class _CartDrawerState extends State<CartDrawer> {
 
   bool _showPaymentMethods(CartController cart) =>
       _cardTestEnabled && cart.items.isNotEmpty &&
-      cart.freightMode != FreightMode.external;
+      cart.freightMode == FreightMode.calculated;
 
   bool _isTestCard(CartController cart) =>
       _showPaymentMethods(cart) && _useTestCard;
@@ -264,9 +265,8 @@ class _CartDrawerState extends State<CartDrawer> {
                         padding: const EdgeInsets.all(12),
                         color: FratheliColors.cream,
                         child: Text(
-                          'Homologação: subtotal em teste ${brl(cart.subtotal)}. '
-                          'O servidor valida os produtos e seus preços. '
-                          'Sem frete e sem criar pedido real. Não utilize cartão real.',
+                          'Homologação: os produtos e o frete serão validados pelo servidor. '
+                          'Somente administrador, pedido fictício e cartão de teste.',
                           style: const TextStyle(fontSize: 13),
                         ),
                       ),
@@ -440,8 +440,21 @@ class _CartDrawerState extends State<CartDrawer> {
 
   Future<void> _openCardTest(CartController cart) async {
     if (_finishing) return;
-    if (cart.items.length > 20 || cart.subtotal < 1 || cart.subtotal > 1000 ||
-        !cart.subtotal.isFinite || cart.items.any((item) =>
+    final cep = widget.cepController.text.replaceAll(RegExp(r'\D'), '');
+    final quotedCep = (cart.cep ?? '').replaceAll(RegExp(r'\D'), '');
+    final shipping = cart.freightValue;
+    final service = cart.freightService ?? '';
+    if (cart.freightMode != FreightMode.calculated ||
+        cep.length != 8 || cep != quotedCep ||
+        shipping == null || !shipping.isFinite || shipping <= 0 ||
+        service.isEmpty) {
+      _message('Calcule e selecione o frete para o CEP informado.');
+      return;
+    }
+    final total = cart.subtotal + shipping;
+    if (cart.items.length > 10 || cart.subtotal < 1 ||
+        !total.isFinite || total > 1000 ||
+        cart.items.any((item) =>
             item.quantity < 1 || item.quantity > 50 ||
             !item.product.price.isFinite || item.product.price <= 0) ||
         cart.totalItems > 100) {
@@ -450,9 +463,11 @@ class _CartDrawerState extends State<CartDrawer> {
     }
     setState(() => _finishing = true);
     try {
-      // Envia somente os dados do catálogo, sem cliente, endereço ou frete.
-      // O PHP consulta o catálogo oficial e recalcula todos os valores.
+      final random = math.Random.secure();
+      final requestId = List.generate(16, (_) =>
+          random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
       final payload = jsonEncode({
+        'request_id': requestId,
         'items': cart.items.map((item) => {
           'sku': item.product.sku,
           'qty': item.quantity,
@@ -461,24 +476,55 @@ class _CartDrawerState extends State<CartDrawer> {
           'lineTotal': (item.product.price * item.quantity).toStringAsFixed(2),
         }).toList(),
         'subtotal': cart.subtotal.toStringAsFixed(2),
+        'shipping': shipping.toStringAsFixed(2),
+        'shippingService': service,
+        'freightMode': 'calculated',
+        'cep': cep,
+        'total': total.toStringAsFixed(2),
       });
-      final url = Uri.https('frathelicafe.com.br',
-          '/mercadopago_carrinho_teste.php', {'cart': payload});
-      if (utf8.encode(payload).length > 4096 || url.toString().length > 7000) {
-        if (mounted) _message('Reduza a quantidade de itens distintos para o teste.');
+      final token = await AuthService.getToken();
+      if (token == null || token.trim().isEmpty) {
+        if (mounted) _message('Entre com a conta administrativa antes de testar.');
         return;
       }
-      final opened = await launchUrl(
-        url,
-        webOnlyWindowName: '_blank',
-      );
+      if (!await AuthService.isAdmin()) {
+        if (mounted) _message('Teste reservado ao administrador.');
+        return;
+      }
+      final response = await http.post(
+        Uri.https('frathelicafe.com.br',
+            '/mercadopago_checkout_start_homolog.php'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: payload,
+      ).timeout(const Duration(seconds: 60));
+      final result = jsonDecode(utf8.decode(response.bodyBytes));
+      if (!mounted) return;
+      if (response.statusCode != 200 || result is! Map || result['ok'] != true) {
+        final message = result is Map ? (result['message'] ?? result['error']) : null;
+        _message(message is String ? message : 'Não foi possível preparar o teste.');
+        return;
+      }
+      final target = result['checkout_url'];
+      final uri = target is String ? Uri.tryParse(target) : null;
+      if (uri == null || uri.scheme != 'https' ||
+          uri.host != 'frathelicafe.com.br' || uri.port != 443 ||
+          uri.userInfo.isNotEmpty || uri.hasFragment ||
+          uri.path != '/mercadopago_checkout_homolog.php' ||
+          uri.queryParameters['order'] != result['order_code'] ||
+          !(RegExp(r'^HOMOL-WEB-[a-f0-9]{20}$').hasMatch(uri.queryParameters['order'] ?? '')) ||
+          !(RegExp(r'^[a-f0-9]{64}$').hasMatch(uri.queryParameters['ticket'] ?? ''))) {
+        _message('Resposta de homologação inválida.');
+        return;
+      }
+      final opened = await launchUrl(uri, webOnlyWindowName: '_self');
       if (!opened && mounted) {
-        _message('Não foi possível abrir o ambiente de teste do cartão.');
+        _message('Não foi possível abrir o ambiente de teste.');
       }
     } catch (_) {
-      if (mounted) {
-        _message('Não foi possível abrir o ambiente de teste do cartão.');
-      }
+      if (mounted) _message('Falha ao preparar o teste. Confira o ambiente antes de repetir.');
     } finally {
       if (mounted) setState(() => _finishing = false);
     }
