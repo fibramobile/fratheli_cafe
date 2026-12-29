@@ -114,16 +114,23 @@ class _OrderView extends StatelessWidget {
     final code = _pick(order, ['order_code', 'id'], fallback: fallbackId);
     final paymentRaw = _pick(order, ['paymentStatus', 'payment_status']);
     final shippingRaw = _pick(order, ['shippingStatus', 'shipping_status']);
+    final provider = _pick(order, ['payment_provider', 'paymentProvider'], fallback: '').toUpperCase();
+    final card = provider == 'MERCADO_PAGO' || code.toLowerCase().startsWith('ord_card_');
+    final method = card ? 'Cartão de crédito' : provider.contains('PIX') ? 'Pix' : '';
     final payment = _status(paymentRaw, shipping: false);
-    final shipping = _status(shippingRaw, shipping: true);
+    final shipping = card && paymentRaw.toUpperCase() == 'PAGO' &&
+        shippingRaw.toUpperCase() == 'AGUARDANDO_PAGAMENTO'
+        ? (label: 'Aguardando preparação', icon: Icons.inventory_2_outlined, color: FratheliColors.gold)
+        : _status(shippingRaw, shipping: true);
     final created = _pick(order, ['created_at', 'createdAt'], fallback: '');
     final subtotal = _number(order['subtotal']).toDouble();
     final freight = _number(order['shipping'] ?? order['freight']).toDouble();
     final total = _number(order['total']).toDouble();
     final service = _pick(order, ['shippingService', 'shipping_service'], fallback: '');
     final deadline = _pick(order, ['shippingDeadline', 'shipping_deadline'], fallback: '');
-    final canPay = !(paymentRaw.toUpperCase().contains('PAGO') || paymentRaw.toUpperCase().contains('APROV')) &&
-        !paymentRaw.toUpperCase().contains('CANCEL');
+    // Não oferecer Pix para uma ordem já vinculada a cartão.
+    final canPay = !card && !(paymentRaw.toUpperCase().contains('PAGO') || paymentRaw.toUpperCase().contains('APROV')) &&
+        !paymentRaw.toUpperCase().contains('CANCEL') && !paymentRaw.toUpperCase().contains('ESTORN');
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -190,11 +197,11 @@ class _OrderView extends StatelessWidget {
           builder: (context, constraints) {
             final compact = constraints.maxWidth < 720;
             final paymentCard = _StatusPanel(
-              eyebrow: 'PAGAMENTO',
+              eyebrow: method.isEmpty ? 'PAGAMENTO' : 'PAGAMENTO · ${method.toUpperCase()}',
               status: payment,
               description: payment.label == 'Pago'
                   ? 'Pagamento confirmado. Seu pedido seguirá para a preparação.'
-                  : 'Aguardando a confirmação do pagamento via Pix.',
+                  : card ? 'O status do cartão é confirmado pelo Mercado Pago. Atualize esta tela para consultar.' : 'Consulte o status do seu pagamento.',
             );
             final shippingCard = _StatusPanel(
               eyebrow: 'ENTREGA',
@@ -375,7 +382,13 @@ class _Eyebrow extends StatelessWidget {
   if (value.contains('CANCEL') || value.contains('REJEIT')) {
     return (label: 'Cancelado', icon: Icons.cancel_outlined, color: FratheliColors.danger);
   }
-  if (!shipping && (value.contains('PAGO') || value.contains('APROV'))) {
+  if (!shipping && (value.contains('ESTORN') || value.contains('REEMBOLS') || value.contains('CHARGEBACK') || value.contains('REFUND'))) {
+    return (label: 'Estornado', icon: Icons.undo, color: FratheliColors.danger);
+  }
+  if (!shipping && (value.contains('FALH') || value.contains('EXPIR'))) {
+    return (label: 'Pagamento não concluído', icon: Icons.error_outline, color: FratheliColors.danger);
+  }
+  if (!shipping && ['PAGO','APROVADO','APPROVED','PAID'].contains(value)) {
     return (label: 'Pago', icon: Icons.check_circle_outline, color: FratheliColors.green);
   }
   if (shipping && (value.contains('ENTREG') || value.contains('CONCLU'))) {
