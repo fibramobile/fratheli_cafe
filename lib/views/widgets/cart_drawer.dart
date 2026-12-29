@@ -325,6 +325,35 @@ class _CartDrawerState extends State<CartDrawer> {
     }
   }
 
+  Future<void> _showLoginRequired({bool cardTest = false}) async {
+    if (!mounted) return;
+    final shouldLogin = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Entre para continuar',
+            style: GoogleFonts.libreCaslonDisplay(fontSize: 34)),
+        content: Text(cardTest
+            ? 'Entre com sua conta administrativa para continuar o teste de pagamento com cartão.'
+            : 'O login protege os dados do seu pedido e permite acompanhar o pagamento e a entrega.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Agora não'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Fazer login'),
+          ),
+        ],
+      ),
+    );
+    if (shouldLogin == true && mounted) {
+      final navigator = Navigator.of(context);
+      widget.onClose();
+      if (navigator.mounted) await navigator.pushNamed('/login');
+    }
+  }
+
   Future<void> _finish() async {
     final cart = context.read<CartController>();
     if (cart.items.isEmpty) {
@@ -353,30 +382,7 @@ class _CartDrawerState extends State<CartDrawer> {
 
     final token = await AuthService.getToken();
     if (token == null || token.trim().isEmpty) {
-      if (!mounted) return;
-      final shouldLogin = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text('Entre para continuar', style: GoogleFonts.libreCaslonDisplay(fontSize: 34)),
-          content: const Text(
-            'O login protege os dados do seu pedido e permite acompanhar o pagamento e a entrega.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Agora não'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Fazer login'),
-            ),
-          ],
-        ),
-      );
-      if (shouldLogin == true && mounted) {
-        widget.onClose();
-        await Navigator.pushNamed(context, '/login');
-      }
+      await _showLoginRequired();
       return;
     }
 
@@ -484,7 +490,7 @@ class _CartDrawerState extends State<CartDrawer> {
       });
       final token = await AuthService.getToken();
       if (token == null || token.trim().isEmpty) {
-        if (mounted) _message('Entre com a conta administrativa antes de testar.');
+        await _showLoginRequired(cardTest: true);
         return;
       }
       if (!await AuthService.isAdmin()) {
