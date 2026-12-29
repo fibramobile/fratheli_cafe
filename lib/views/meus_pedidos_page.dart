@@ -148,9 +148,9 @@ class _OrdersHero extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 phone ? 16 : 20,
-                phone ? 40 : 54,
+                phone ? 26 : 34,
                 phone ? 16 : 20,
-                phone ? 40 : 52,
+                phone ? 28 : 36,
               ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -160,7 +160,7 @@ class _OrdersHero extends StatelessWidget {
                     children: [
                       const _Eyebrow('ÁREA DO CLIENTE · PEDIDOS'),
                       Text(
-                        'Seu café,\npedido a pedido.',
+                        'Meus pedidos',
                         style: GoogleFonts.libreCaslonDisplay(
                           color: FratheliColors.ink,
                           fontSize: desktop ? 58 : phone ? 40 : 44,
@@ -172,7 +172,7 @@ class _OrdersHero extends StatelessWidget {
                        ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: 570),
                         child: const Text(
-                          'Acompanhe o pagamento, a preparação e o caminho de cada lote até a sua casa.',
+                          'Acompanhe seus pagamentos, a preparação e a entrega.',
                           style: TextStyle(
                             color: FratheliColors.text2,
                             fontSize: 16,
@@ -204,7 +204,7 @@ class _OrdersHero extends StatelessWidget {
                         ),
                         const SizedBox(height: 7),
                         Text(
-                          orderCount == 1 ? 'PEDIDO ENCONTRADO' : 'PEDIDOS ENCONTRADOS',
+                          orderCount == 1 ? 'PEDIDO EXIBIDO' : 'PEDIDOS EXIBIDOS',
                           style: const TextStyle(
                             color: FratheliColors.gold2,
                             fontSize: 10,
@@ -275,14 +275,16 @@ class _OrderCard extends StatelessWidget {
     final code = _pick(order, ['order_code', 'id'], fallback: '—');
     final created = _pick(order, ['created_at', 'createdAt'], fallback: '');
     final total = _number(order['total']).toDouble();
-    final payment = _status(
-      _pick(order, ['paymentStatus', 'payment_status'], fallback: ''),
-      shipping: false,
-    );
-    final shipping = _status(
-      _pick(order, ['shippingStatus', 'shipping_status'], fallback: ''),
-      shipping: true,
-    );
+    final provider = _pick(order, ['payment_provider', 'paymentProvider'], fallback: '').toUpperCase();
+    final card = provider == 'MERCADO_PAGO' || code.toLowerCase().startsWith('ord_card_');
+    final method = card ? 'Cartão de crédito' : provider.contains('PIX') ? 'Pix' : '';
+    final paymentRaw = _pick(order, ['paymentStatus', 'payment_status'], fallback: '');
+    final shippingRaw = _pick(order, ['shippingStatus', 'shipping_status'], fallback: '');
+    final payment = _status(paymentRaw, shipping: false);
+    final shipping = card && paymentRaw.toUpperCase() == 'PAGO' &&
+        shippingRaw.toUpperCase() == 'AGUARDANDO_PAGAMENTO'
+        ? const _OrderStatus('Aguardando preparação', Icons.inventory_2_outlined, FratheliColors.gold)
+        : _status(shippingRaw, shipping: true);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -317,6 +319,7 @@ class _OrderCard extends StatelessWidget {
                   final journey = _OrderJourney(
                     payment: payment,
                     shipping: shipping,
+                    method: method,
                   );
                   final totalAndLink = _OrderTotal(
                     total: total,
@@ -410,12 +413,13 @@ class _OrderIdentity extends StatelessWidget {
 class _OrderJourney extends StatelessWidget {
   final _OrderStatus payment;
   final _OrderStatus shipping;
-  const _OrderJourney({required this.payment, required this.shipping});
+  final String method;
+  const _OrderJourney({required this.payment, required this.shipping, required this.method});
 
   @override
   Widget build(BuildContext context) => Column(
         children: [
-          _StatusLine(label: 'Pagamento', status: payment),
+          _StatusLine(label: method.isEmpty ? 'Pagamento' : 'Pagamento · $method', status: payment),
           const SizedBox(height: 14),
           _StatusLine(label: 'Entrega', status: shipping),
         ],
@@ -590,7 +594,10 @@ _OrderStatus _status(String raw, {required bool shipping}) {
   if (value.contains('CANCEL') || value.contains('REJEIT')) {
     return const _OrderStatus('Cancelado', Icons.cancel_outlined, FratheliColors.danger);
   }
-  if (!shipping && (value.contains('PAGO') || value.contains('APROV'))) {
+  if (!shipping && (value.contains('ESTORN') || value.contains('REEMBOLS') || value.contains('CHARGEBACK') || value.contains('REFUND'))) {
+    return const _OrderStatus('Pagamento estornado', Icons.undo, FratheliColors.danger);
+  }
+  if (!shipping && ['PAGO','APROVADO','APPROVED','PAID'].contains(value)) {
     return const _OrderStatus('Pagamento aprovado', Icons.check_circle_outline, FratheliColors.green);
   }
   if (!shipping && (value.contains('FALH') || value.contains('EXPIR'))) {
