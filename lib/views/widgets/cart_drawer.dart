@@ -487,7 +487,7 @@ class _CartDrawerState extends State<CartDrawer> {
       if (!mounted) return;
       Map<String, String>? customer;
       if (_cardPilotEnabled) {
-        customer = await _showCustomerDialog();
+        customer = await _showCustomerDialog(forCardPilot: true);
         if (customer == null || !mounted) return;
         if (cart.subtotal + shipping != total ||
             cart.freightValue != shipping ||
@@ -602,7 +602,7 @@ class _CartDrawerState extends State<CartDrawer> {
     };
   }
 
-  Future<Map<String, String>?> _showCustomerDialog() async {
+  Future<Map<String, String>?> _showCustomerDialog({bool forCardPilot = false}) async {
     var initialName = '';
     var initialPhone = '';
     var initialCpf = '';
@@ -732,7 +732,9 @@ class _CartDrawerState extends State<CartDrawer> {
                   'address': address.text.trim(),
                 });
               },
-              child: Text(mobile ? 'Criar pedido' : 'Criar pedido e seguir para o Pix'),
+              child: Text(forCardPilot
+                  ? 'Seguir para pagamento com cartão'
+                  : (mobile ? 'Criar pedido' : 'Criar pedido e seguir para o Pix')),
             ),
           ],
         );
