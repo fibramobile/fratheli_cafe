@@ -67,9 +67,22 @@ class _CartDrawerState extends State<CartDrawer> {
           ? '/mercadopago_checkout_piloto.php'
           : '/mercadopago_checkout_homolog.php';
   bool _useTestCard = false;
+  static const int _commercialPreviewUser = int.fromEnvironment('FRATHELI_CARD_PREVIEW_USER', defaultValue: 0);
+  bool _previewAccountAllowed = false;
+
+  Future<void> _loadPreviewAccount() async {
+    if (!_cardCommercialEnabled || _commercialPreviewUser == 0) return;
+    try {
+      final user = await AuthService.getUser();
+      final token = await AuthService.getToken();
+      if (mounted) setState(() => _previewAccountAllowed = token != null && token.isNotEmpty && user?['id']?.toString() == _commercialPreviewUser.toString());
+    } catch (_) {
+      if (mounted) setState(() => _previewAccountAllowed = false);
+    }
+  }
 
   bool _showPaymentMethods(CartController cart) =>
-      _cardModeEnabled && cart.items.isNotEmpty &&
+      _cardModeEnabled && (!_cardCommercialEnabled || _commercialPreviewUser == 0 || _previewAccountAllowed) && cart.items.isNotEmpty &&
       cart.freightMode == FreightMode.calculated;
 
   bool _isTestCard(CartController cart) =>
@@ -92,6 +105,7 @@ class _CartDrawerState extends State<CartDrawer> {
   void initState() {
     super.initState();
     _prefillCep();
+    _loadPreviewAccount();
   }
 
   Future<void> _prefillCep() async {
