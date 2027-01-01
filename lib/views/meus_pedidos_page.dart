@@ -297,7 +297,11 @@ class _OrderCard extends StatelessWidget {
     final method = card ? 'Cartão de crédito' : provider.contains('PIX') ? 'Pix' : '';
     final paymentRaw = _pick(order, ['paymentStatus', 'payment_status'], fallback: '');
     final shippingRaw = _pick(order, ['shippingStatus', 'shipping_status'], fallback: '');
-    final payment = _status(paymentRaw, shipping: false);
+    final cancelledUnpaid = paymentRaw.trim().toUpperCase() == 'AGUARDANDO_PAGAMENTO' &&
+        shippingRaw.trim().toUpperCase() == 'CANCELADO';
+    final payment = cancelledUnpaid
+        ? const _OrderStatus('Pagamento não realizado', Icons.cancel_outlined, FratheliColors.danger)
+        : _status(paymentRaw, shipping: false);
     final shipping = card && paymentRaw.toUpperCase() == 'PAGO' &&
         shippingRaw.toUpperCase() == 'AGUARDANDO_PAGAMENTO'
         ? const _OrderStatus('Aguardando preparação', Icons.inventory_2_outlined, FratheliColors.gold)
