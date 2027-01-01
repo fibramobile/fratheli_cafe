@@ -5,6 +5,7 @@ import '../services/order_service.dart';
 import '../theme/fratheli_colors.dart';
 import '../utils/formatters.dart';
 import 'widgets/premium_app_bar.dart';
+import 'widgets/resume_card_payment.dart';
 
 class MeusPedidosPage extends StatefulWidget {
   const MeusPedidosPage({super.key});
@@ -339,6 +340,8 @@ class _OrderCard extends StatelessWidget {
                   );
                   final totalAndLink = _OrderTotal(
                     total: total,
+                    orderCode: code,
+                    canPayCard: ResumeCardPayment.available(code, paymentRaw, shippingRaw),
                     onTap: () => Navigator.pushNamed(
                       context,
                       '/pedido',
@@ -486,7 +489,9 @@ class _StatusLine extends StatelessWidget {
 class _OrderTotal extends StatelessWidget {
   final double total;
   final VoidCallback onTap;
-  const _OrderTotal({required this.total, required this.onTap});
+  final String orderCode;
+  final bool canPayCard;
+  const _OrderTotal({required this.total, required this.onTap, required this.orderCode, required this.canPayCard});
 
   @override
   Widget build(BuildContext context) => Column(
@@ -510,6 +515,7 @@ class _OrderTotal extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          if (canPayCard) ResumeCardPayment(orderCode: orderCode),
           TextButton.icon(
             onPressed: onTap,
             style: TextButton.styleFrom(
