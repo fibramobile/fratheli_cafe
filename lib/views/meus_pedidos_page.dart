@@ -34,6 +34,12 @@ class _MeusPedidosPageState extends State<MeusPedidosPage> {
     }
   }
 
+  Future<void> _loginAndRefresh() async {
+    await Navigator.of(context).pushNamed('/login');
+    if (!mounted) return;
+    await _refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final phone = MediaQuery.sizeOf(context).width < 600;
@@ -56,6 +62,16 @@ class _MeusPedidosPageState extends State<MeusPedidosPage> {
             return const _LoadingState();
           }
           if (snapshot.hasError) {
+            if (snapshot.error is OrderAuthenticationRequired) {
+              return _MessageState(
+                icon: Icons.lock_outline,
+                title: 'Entre para acompanhar seus pedidos',
+                message:
+                    'Acesse sua conta Frathéli para consultar o pagamento e a entrega.',
+                button: 'Fazer login',
+                onTap: _loginAndRefresh,
+              );
+            }
             return _MessageState(
               icon: Icons.receipt_long_outlined,
               title: 'Não foi possível carregar seus pedidos',
