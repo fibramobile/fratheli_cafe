@@ -4,6 +4,14 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'auth_service.dart';
 
+/// A sessão precisa ser recuperada antes de exibir pedidos privados.
+class OrderAuthenticationRequired implements Exception {
+  const OrderAuthenticationRequired();
+
+  @override
+  String toString() => 'Usuário não autenticado';
+}
+
 class OrderService {
   static const String baseUrl = 'https://frathelicafe.com.br/api';
   static const String _coffeeSaleSyncUrl =
@@ -471,7 +479,9 @@ class OrderService {
 
   static Future<List<Map<String, dynamic>>> fetchMyOrders() async {
     final token = await AuthService.getToken();
-    if (token == null) throw Exception('Usuário não autenticado');
+    if (token == null || token.isEmpty) {
+      throw const OrderAuthenticationRequired();
+    }
 
     await _retryPendingFirebaseSyncs(token);
 
@@ -487,6 +497,9 @@ class OrderService {
     });
 
     final body = safeJson(res.body);
+    if (res.statusCode == 401) {
+      throw const OrderAuthenticationRequired();
+    }
     if (res.statusCode != 200) {
       throw Exception((body['error'] ?? 'Falha ao listar pedidos').toString());
     }
