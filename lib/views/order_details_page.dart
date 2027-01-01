@@ -6,6 +6,7 @@ import '../theme/fratheli_colors.dart';
 import '../utils/formatters.dart';
 import 'pix_payment_page.dart';
 import 'widgets/premium_app_bar.dart';
+import 'widgets/resume_card_payment.dart';
 
 class OrderDetailsPage extends StatefulWidget {
   const OrderDetailsPage({super.key});
@@ -214,6 +215,10 @@ class _OrderView extends StatelessWidget {
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: paymentCard), const SizedBox(width: 12), Expanded(child: shippingCard)]);
           },
         ),
+        if (ResumeCardPayment.available(code, paymentRaw, shippingRaw)) ...[
+          const SizedBox(height: 14),
+          SizedBox(height: 52, child: ResumeCardPayment(orderCode: code)),
+        ],
         if (canPay) ...[
           const SizedBox(height: 14),
           SizedBox(
