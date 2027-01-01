@@ -118,7 +118,11 @@ class _OrderView extends StatelessWidget {
     final provider = _pick(order, ['payment_provider', 'paymentProvider'], fallback: '').toUpperCase();
     final card = provider == 'MERCADO_PAGO' || code.toLowerCase().startsWith('ord_card_');
     final method = card ? 'Cartão de crédito' : provider.contains('PIX') ? 'Pix' : '';
-    final payment = _status(paymentRaw, shipping: false);
+    final cancelledUnpaid = paymentRaw.trim().toUpperCase() == 'AGUARDANDO_PAGAMENTO' &&
+        shippingRaw.trim().toUpperCase() == 'CANCELADO';
+    final payment = cancelledUnpaid
+        ? (label: 'Pagamento não realizado', icon: Icons.cancel_outlined, color: FratheliColors.danger)
+        : _status(paymentRaw, shipping: false);
     final shipping = card && paymentRaw.toUpperCase() == 'PAGO' &&
         shippingRaw.toUpperCase() == 'AGUARDANDO_PAGAMENTO'
         ? (label: 'Aguardando preparação', icon: Icons.inventory_2_outlined, color: FratheliColors.gold)
@@ -200,7 +204,9 @@ class _OrderView extends StatelessWidget {
             final paymentCard = _StatusPanel(
               eyebrow: method.isEmpty ? 'PAGAMENTO' : 'PAGAMENTO · ${method.toUpperCase()}',
               status: payment,
-              description: payment.label == 'Pago'
+              description: cancelledUnpaid
+                  ? 'Pedido cancelado antes da confirmação do pagamento.'
+                  : payment.label == 'Pago'
                   ? 'Pagamento confirmado. Seu pedido seguirá para a preparação.'
                   : card ? 'O status do cartão é confirmado pelo Mercado Pago. Atualize esta tela para consultar.' : 'Consulte o status do seu pagamento.',
             );
