@@ -20,6 +20,24 @@ class ResumeCardPayment extends StatefulWidget {
 
 class _ResumeCardPaymentState extends State<ResumeCardPayment> {
   bool _busy = false;
+  static const int _previewUser = int.fromEnvironment('FRATHELI_CARD_PREVIEW_USER', defaultValue: 0);
+  bool _visible = _previewUser == 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_previewUser != 0) _loadAccount();
+  }
+
+  Future<void> _loadAccount() async {
+    try {
+      final user = await AuthService.getUser();
+      final token = await AuthService.getToken();
+      if (mounted) setState(() => _visible = token != null && token.isNotEmpty && user?['id']?.toString() == _previewUser.toString());
+    } catch (_) {
+      if (mounted) setState(() => _visible = false);
+    }
+  }
 
   Future<void> _resume() async {
     if (_busy) return;
@@ -62,7 +80,7 @@ class _ResumeCardPaymentState extends State<ResumeCardPayment> {
   }
 
   @override
-  Widget build(BuildContext context) => ElevatedButton.icon(
+  Widget build(BuildContext context) => !_visible ? const SizedBox.shrink() : ElevatedButton.icon(
     onPressed: _busy ? null : _resume,
     icon: _busy
         ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
