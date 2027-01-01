@@ -287,8 +287,10 @@ class _CartDrawerState extends State<CartDrawer> {
                         padding: const EdgeInsets.all(12),
                         color: FratheliColors.cream,
                         child: Text(
-                          _cardPilotEnabled
-                              ? 'Piloto restrito ao administrador autorizado. Compra real, Mastercard em uma parcela, até R\$ 150 com frete.'
+                          _cardCommercialEnabled
+                              ? 'Visa e Mastercard à vista. Os produtos e o frete serão conferidos antes do pagamento.'
+                              : _cardPilotEnabled
+                              ? 'Piloto restrito ao administrador autorizado. Compra real, Visa ou Mastercard em uma parcela, até R\$ 150 com frete.'
                               : 'Homologação: os produtos e o frete serão validados pelo servidor. '
                                 'Somente administrador, pedido fictício e cartão de teste.',
                           style: const TextStyle(fontSize: 13),
@@ -385,7 +387,7 @@ class _CartDrawerState extends State<CartDrawer> {
       return;
     }
 
-    // O laboratório nunca passa pela criação de pedidos ou pelo Pix.
+    // O cartão usa o checkout dedicado; o Pix mantém seu fluxo.
     if (_isTestCard(cart)) {
       await _openCardTest(cart);
       return;
