@@ -46,8 +46,26 @@ class _CartDrawerState extends State<CartDrawer> {
       bool.fromEnvironment('FRATHELI_CARD_TEST', defaultValue: false);
   static const bool _cardPilotRequested =
       bool.fromEnvironment('FRATHELI_CARD_PILOT', defaultValue: false);
-  static const bool _cardPilotEnabled = _cardPilotRequested && !_cardTestEnabled;
-  static const bool _cardModeEnabled = _cardPilotRequested != _cardTestEnabled;
+  static const bool _cardCommercialRequested =
+      bool.fromEnvironment('FRATHELI_CARD_COMMERCIAL', defaultValue: false);
+  static const bool _cardCommercialEnabled =
+      _cardCommercialRequested && !_cardPilotRequested && !_cardTestEnabled;
+  static const bool _cardPilotEnabled =
+      _cardPilotRequested && !_cardTestEnabled && !_cardCommercialRequested;
+  static const bool _cardModeEnabled = _cardCommercialEnabled ||
+      _cardPilotEnabled ||
+      (_cardTestEnabled && !_cardPilotRequested && !_cardCommercialRequested);
+  static const bool _cardReal = _cardCommercialEnabled || _cardPilotEnabled;
+  static const String _cardStartPath = _cardCommercialEnabled
+      ? '/mercadopago_checkout_start_comercial.php'
+      : _cardPilotEnabled
+          ? '/mercadopago_checkout_start_piloto.php'
+          : '/mercadopago_checkout_start_homolog.php';
+  static const String _cardCheckoutPath = _cardCommercialEnabled
+      ? '/mercadopago_checkout_comercial.php'
+      : _cardPilotEnabled
+          ? '/mercadopago_checkout_piloto.php'
+          : '/mercadopago_checkout_homolog.php';
   bool _useTestCard = false;
 
   bool _showPaymentMethods(CartController cart) =>
@@ -255,7 +273,7 @@ class _CartDrawerState extends State<CartDrawer> {
                         ),
                         ChoiceChip(
                           avatar: const Icon(Icons.credit_card, size: 18),
-                          label: Text(_cardPilotEnabled ? 'Cartão de crédito (piloto real)' : 'Cartão de crédito (teste)'),
+                          label: Text(_cardCommercialEnabled ? 'Cartão de crédito' : _cardPilotEnabled ? 'Cartão de crédito (piloto real)' : 'Cartão de crédito (teste)'),
                           selected: _useTestCard,
                           onSelected: _finishing ? null : (_) =>
                               setState(() => _useTestCard = true),
@@ -293,7 +311,7 @@ class _CartDrawerState extends State<CartDrawer> {
                               ),
                             )
                           : Text(_isTestCard(cart)
-                              ? (_cardPilotEnabled ? 'Continuar para compra real' : 'Testar pagamento com cartão')
+                              ? (_cardCommercialEnabled ? 'Continuar para pagamento' : _cardPilotEnabled ? 'Continuar para compra real' : 'Testar pagamento com cartão')
                               : 'Continuar para o pedido'),
                     ),
                   ),
@@ -470,23 +488,23 @@ class _CartDrawerState extends State<CartDrawer> {
             item.quantity < 1 || item.quantity > 50 ||
             !item.product.price.isFinite || item.product.price <= 0) ||
         cart.totalItems > 100) {
-      _message(_cardPilotEnabled ? 'Limite do piloto: R\$ 150 com frete.' : 'Carrinho fora dos limites de homologação (R\$ 1 a R\$ 1.000).');
+      _message(_cardPilotEnabled ? 'Limite do piloto: R\$ 150 com frete.' : 'Carrinho fora dos limites do cartão (R\$ 1 a R\$ 1.000 incluindo frete).');
       return;
     }
     setState(() => _finishing = true);
     try {
       final token = await AuthService.getToken();
       if (token == null || token.trim().isEmpty) {
-        await _showLoginRequired(cardTest: true);
+        await _showLoginRequired(cardTest: !_cardCommercialEnabled);
         return;
       }
-      if (!await AuthService.isAdmin()) {
+      if (!_cardCommercialEnabled && !await AuthService.isAdmin()) {
         if (mounted) _message('Pagamento reservado ao administrador autorizado.');
         return;
       }
       if (!mounted) return;
       Map<String, String>? customer;
-      if (_cardPilotEnabled) {
+      if (_cardReal) {
         customer = await _showCustomerDialog(forCardPilot: true);
         if (customer == null || !mounted) return;
         if (cart.subtotal + shipping != total ||
@@ -502,7 +520,7 @@ class _CartDrawerState extends State<CartDrawer> {
           random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
       final payload = jsonEncode({
         'request_id': requestId,
-        if (_cardPilotEnabled) 'customer': customer,
+        if (_cardReal) 'customer': customer,
         'items': cart.items.map((item) => {
           'sku': item.product.sku,
           'qty': item.quantity,
@@ -519,7 +537,7 @@ class _CartDrawerState extends State<CartDrawer> {
       });
       final response = await http.post(
         Uri.https('frathelicafe.com.br',
-            _cardPilotEnabled ? '/mercadopago_checkout_start_piloto.php' : '/mercadopago_checkout_start_homolog.php'),
+            _cardStartPath),
         headers: {
           'Authorization': 'Bearer $token',
           'Content-Type': 'application/json',
@@ -538,9 +556,9 @@ class _CartDrawerState extends State<CartDrawer> {
       if (uri == null || uri.scheme != 'https' ||
           uri.host != 'frathelicafe.com.br' || uri.port != 443 ||
           uri.userInfo.isNotEmpty || uri.hasFragment ||
-          uri.path != (_cardPilotEnabled ? '/mercadopago_checkout_piloto.php' : '/mercadopago_checkout_homolog.php') ||
+          uri.path != _cardCheckoutPath ||
           uri.queryParameters['order'] != result['order_code'] ||
-          !(RegExp(_cardPilotEnabled ? r'^ord_card_[a-f0-9]{20}$' : r'^HOMOL-WEB-[a-f0-9]{20}$').hasMatch(uri.queryParameters['order'] ?? '')) ||
+          !(RegExp(_cardReal ? r'^ord_card_[a-f0-9]{20}$' : r'^HOMOL-WEB-[a-f0-9]{20}$').hasMatch(uri.queryParameters['order'] ?? '')) ||
           !(RegExp(r'^[a-f0-9]{64}$').hasMatch(uri.queryParameters['ticket'] ?? ''))) {
         _message('Resposta do checkout inválida.');
         return;
@@ -550,7 +568,7 @@ class _CartDrawerState extends State<CartDrawer> {
         _message('Não foi possível abrir o checkout.');
       }
     } catch (_) {
-      if (mounted) _message('Falha ao preparar o checkout. Confira o ambiente antes de repetir.');
+      if (mounted) _message('Não foi possível abrir o checkout. Confira sua conexão e tente novamente.');
     } finally {
       if (mounted) setState(() => _finishing = false);
     }
